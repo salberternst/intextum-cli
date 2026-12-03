@@ -368,6 +368,19 @@ class ResultStore:
                 for r in db.execute("SELECT * FROM results ORDER BY group_name")
             ]
 
+    def source_conversion_settings(self, group: str) -> list[dict]:
+        """Read only the options of conversions pinned to this extraction."""
+        with self.workspace.connection(readonly=True) as db:
+            return [
+                json.loads(row[0])
+                for row in db.execute(
+                    "SELECT c.settings FROM result_sources s "
+                    "JOIN conversions c ON c.key=s.conversion_key "
+                    "WHERE s.group_name=? ORDER BY s.path",
+                    (group,),
+                )
+            ]
+
     def source(self, slug: str, relative: str) -> dict | None:
         with self.workspace.connection(readonly=True) as db:
             row = db.execute(

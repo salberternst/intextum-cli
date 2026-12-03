@@ -366,7 +366,7 @@ class ReviewActions:
             ui.card().classes("w-[480px] max-w-full gap-3"),
         ):
             ui.label(f"Re-extract {result['group']}").classes("text-lg font-semibold")
-            form = RecognitionForm(self.library)
+            form = RecognitionForm(self.library, result)
 
             async def begin():
                 recognition = form.read()

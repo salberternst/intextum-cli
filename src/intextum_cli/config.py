@@ -101,6 +101,19 @@ class RecognitionSettings(BaseModel):
         default=DEFAULT_DOCUMENT_TIMEOUT, gt=0, allow_inf_nan=False
     )
 
+    @classmethod
+    def from_conversion(cls, settings: dict) -> RecognitionSettings:
+        """Recover the recognition options recorded for this file format."""
+        values = {k: settings[k] for k in cls.model_fields if k in settings}
+        if "ocr" in settings:
+            values["force_ocr"] = settings["ocr"] == "force"
+            # The cache omits these two settings at their historical defaults.
+            values.setdefault("ocr_dpi", DEFAULT_OCR_DPI)
+            values.setdefault("table_model", DEFAULT_TABLE_MODEL)
+            if settings.get("suffix") in PAGE_MODEL_SUFFIXES:
+                values.setdefault("page_model", "standard")
+        return cls.model_validate(values)
+
 
 def parse_ocr_dpi(value: str | int, engine: str) -> OcrDpi:
     dpi = {str(n): n for n in OCR_DPI_VALUES}.get(str(value))

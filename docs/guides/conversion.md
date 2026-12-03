@@ -59,8 +59,8 @@ Resolution applies wherever OCR runs, including with `--force-ocr`. The
 an explicit engine to set the resolution. [Docling OCR options](https://docling-project.github.io/docling/reference/pipeline_options/#docling.datamodel.pipeline_options.OcrOptions)
 
 Engine, resolution, language, table model, table mode, and mark-detection changes invalidate conversion
-and extraction caches. The viewer lets you change recognition settings for a
-single [re-extraction](review.md#re-extraction-settings). Rebuilding a document
+and extraction caches. The viewer remembers each group's settings for its next
+[re-extraction](review.md#re-extraction-settings). Rebuilding a document
 view uses the OCR and table settings of its cached conversion.
 
 ## Table modes

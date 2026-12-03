@@ -50,7 +50,9 @@ Exports use one consistent database snapshot. JSON output has one
 `exports/<result-name>.json` per group. Filenames use the workspace's stable,
 filesystem-safe names: for example, group `acme/contract.pdf` becomes
 `acme_contract.pdf.json`. Name collisions receive numeric suffixes; the original
-group name remains in the JSON.
+group name remains in the JSON. Newly processed results include a
+`recognition` object with the page model, OCR and table options, and document
+timeout used for that group.
 
 The following is an abbreviated result:
 

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .config import DEFAULT_OCR_DPI, DEFAULT_TABLE_MODEL, RecognitionSettings
+from .config import RecognitionSettings
 from .convert import Converter, file_digest
 from .document_cache import DocumentStore
 from .document_model import resolve_evidence
@@ -186,21 +186,10 @@ class Library:
                 if source["conversion_key"]
                 else None
             )
-            force_ocr = original is not None and original.settings.get("ocr") == "force"
-            settings = original.settings if original else {}
-            converter = Converter(
-                self.store,
-                force_ocr=force_ocr,
-                ocr_engine=settings.get("ocr_engine", "auto"),
-                ocr_dpi=settings.get("ocr_dpi", DEFAULT_OCR_DPI),
-                ocr_languages=settings.get("ocr_languages", []),
-                table_mode=settings.get("table_mode", "ruled"),
-                table_model=settings.get("table_model", DEFAULT_TABLE_MODEL),
-                page_model=settings.get("page_model", "standard"),
-                page_detail=settings.get("page_detail", "auto"),
-                page_content=settings.get("page_content", "full"),
-                detect_marks=settings.get("detect_marks", False),
+            settings = RecognitionSettings.from_conversion(
+                original.settings if original else {}
             )
+            converter = Converter(self.store, **settings.model_dump())
             key = converter.build_document(path)
             if file_digest(path) != source["digest"]:
                 raise ValueError(

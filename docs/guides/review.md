@@ -130,9 +130,12 @@ the review decision. Stale browser decisions are rejected with a refresh message
 ## Change classes and re-extract
 
 For unclassified or wrongly classified documents, choose **Change class…**, select
-the correct class, and **Save class**. Then click **Re-extract** in the notice
-above the fields to replace them using that schema and the recorded recognition
-settings. To adjust recognition as well, use **Re-extract group…** in the header.
+the correct class, and **Save class**, or accept a verifier suggestion with
+**Use [class]**. Then click **Re-extract** in the notice above the fields.
+The viewer extracts fields for the chosen class using the group's last
+recognition settings. If you previously selected Granite for this group, it
+reuses the cached Granite pages when the files and conversion settings match.
+To adjust recognition as well, use **Re-extract group…** in the header.
 Both actions process the selected group. Documents marked "shared" use the same
 class, fields, and review decision.
 
@@ -184,8 +187,12 @@ next to the group name stays visible until extraction and any configured
 verification finish. The outcome stays on screen until you click **OK**.
 See [Document conversion](conversion.md) for table modes and engine requirements.
 
-Each dialog starts with the settings from the last full `intextum extract` run.
-Changes apply to the selected group or batch for this run only.
+The group dialog opens with that group's last recognition settings, including
+the document timeout. For older results, the viewer recovers available settings
+from their cached source conversions and uses the last CLI settings for anything
+those conversions did not record. The list dialog starts with the last full
+`intextum extract` settings and applies your choices to every group you select.
+Each processed group remembers the settings used for it.
 
 The viewer uses the recorded input scope and the embedded schemas (or
 `view --schemas`). Current environment or nearest `.env` model and endpoint

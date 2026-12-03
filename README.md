@@ -15,6 +15,7 @@ Documents → Docling → classify group → extract schema fields → SQLite �
 - **Trace every value.** Keep evidence linked to source files and pages where available.
 - **Review and correct.** Compare local OCR engines such as RapidOCR and EasyOCR, change the resolution, or select TableFormer V1, V2, or IBM Granite Vision for tables when re-extracting in the viewer.
 - **Read whole pages with Granite Docling.** Select the 258M, V2 500M or V2 2B model for PDFs and images. V2 can also extract just the tables, text or formulas. [Whole-page conversion](docs/guides/conversion.md#whole-page-models)
+- **Keep recognition settings when correcting a class.** Re-extracting uses the group's last page, OCR, and table settings.
 - **Run incrementally.** Reuse cached conversions and skip unchanged groups.
 
 ## Quick start

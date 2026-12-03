@@ -10,6 +10,7 @@ from typing import Any
 
 from . import __version__
 from .classify import LlmClassifier
+from .config import RecognitionSettings
 from .convert import Converter
 from .dedupe import Duplicate, find_duplicates
 from .fingerprints import fingerprint
@@ -205,6 +206,9 @@ def _run(
             {
                 "fingerprint": digest,
                 "model": options.model,
+                "recognition": RecognitionSettings.model_validate(
+                    options, from_attributes=True
+                ).model_dump(),
                 "processed_at": datetime.now(UTC).isoformat(timespec="seconds"),
                 "tool_version": __version__,
                 "classification_revision": choice["id"],

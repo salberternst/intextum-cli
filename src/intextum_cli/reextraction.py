@@ -34,11 +34,24 @@ def availability(library: Library) -> str | None:
     return None
 
 
-def recorded_recognition(library: Library) -> RecognitionSettings:
-    saved = json.loads(library.store.metadata()["extraction_plan"])["options"]
-    return RecognitionSettings.model_validate(
-        {key: saved[key] for key in RecognitionSettings.model_fields if key in saved}
-    )
+def recorded_recognition(
+    library: Library, result: dict | None = None
+) -> RecognitionSettings:
+    if result is not None and "recognition" in result:
+        return RecognitionSettings.model_validate(result["recognition"])
+    plan = library.store.metadata().get("extraction_plan")
+    if plan is None:
+        raise ValueError("Run CLI extraction once to record the processing settings.")
+    saved = json.loads(plan)["options"]
+    values = {k: saved[k] for k in RecognitionSettings.model_fields if k in saved}
+    if result is not None:
+        # Older results only recorded options alongside their source conversions.
+        for settings in library.store.results.source_conversion_settings(
+            result["group"]
+        ):
+            cached = RecognitionSettings.from_conversion(settings)
+            values.update(cached.model_dump(exclude_unset=True))
+    return RecognitionSettings.model_validate(values)
 
 
 def reextract(
@@ -58,7 +71,12 @@ def reextract(
             raise KeyError(slug)
         if result["review"]["revision"] != revision:
             raise ReviewConflict("This result changed. Refresh before extracting.")
-        _run_groups(library, [result], recognition=recognition)
+        settings = recorded_recognition(library, result)
+        if recognition is not None:
+            settings = settings.model_copy(
+                update=recognition.model_dump(exclude_unset=True)
+            )
+        _run_groups(library, [result], recognition=settings)
         return library.result(slug)
 
 

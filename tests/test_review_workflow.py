@@ -335,7 +335,9 @@ def test_reextraction_retains_recorded_ocr_settings(workspace, monkeypatch):
     )
 
 
-def test_recognition_overrides_apply_only_to_the_requested_run(workspace, monkeypatch):
+def test_group_recognition_persists_without_changing_cli_or_other_groups(
+    workspace, monkeypatch
+):
     lib, _, extract = workspace
     extract(
         ocr_engine="tesseract",
@@ -380,9 +382,78 @@ def test_recognition_overrides_apply_only_to_the_requested_run(workspace, monkey
     assert lib.result("other") == other
     assert lib.store.metadata()["extraction_plan"] == original_plan
     timeouts.clear()
-    restored = lib.reextract("bundle", updated["review"]["revision"])
-    assert restored["fingerprint"] == original["fingerprint"]
-    assert set(timeouts) == {300}
+    repeated = lib.reextract("bundle", updated["review"]["revision"])
+    assert repeated["fingerprint"] == updated["fingerprint"]
+    assert set(timeouts) == {75.5}
+    assert repeated["recognition"] == updated["recognition"]
+    assert repeated["recognition"]["ocr_languages"] == []
+    assert repeated["recognition"]["force_ocr"] is False
+    # An explicit edit back to a CLI default still overrides the group's value.
+    changed = lib.reextract(
+        "bundle",
+        repeated["review"]["revision"],
+        recognition=RecognitionSettings(table_mode="ruled"),
+    )
+    assert changed["recognition"] == {**repeated["recognition"], "table_mode": "ruled"}
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_class_change_reuses_granite_pages_after_reopening(
+    workspace, monkeypatch, legacy
+):
+    lib, llm, _ = workspace
+    root = lib.input_dir
+    pdf = root / "example.pdf"
+    pdf.write_bytes(b"Example PDF for mocked page recognition")
+    group = Group("bundle", root, [pdf, root / "main.txt"], "Invoice")
+    readings = []
+    convert = Converter._convert_uncached
+
+    def read(self, path, suffix):
+        if path == pdf:
+            readings.append(self.page_model)
+            return ["Example INV-42"], True, []
+        return convert(self, path, suffix)
+
+    monkeypatch.setattr(Converter, "_convert_uncached", read)
+    run(
+        [group],
+        converter=Converter(lib.store),
+        classifier=None,
+        llm=llm,
+        options=Options(classes=CLASSES, model=llm.model, keep_duplicates=True),
+        store=lib.store,
+        report=lambda _: None,
+    )
+    granite = RecognitionSettings(
+        page_model="granite_docling_v2_500m",
+        page_detail="fine",
+        page_content="table",
+        document_timeout=95,
+    )
+    lib.reextract(
+        "bundle", lib.result("bundle")["review"]["revision"], recognition=granite
+    )
+    key = lib.store.results.source("bundle", pdf.name)["conversion_key"]
+    assert readings == ["standard", granite.page_model]
+    if legacy:
+        with lib.store.connection() as db:
+            db.execute(
+                "UPDATE results SET payload=json_remove(payload,'$.recognition') "
+                "WHERE group_name='bundle'"
+            )
+    lib = Library(lib.database)
+    selected = act(lib, "class", "Receipt")
+    assert selected["review"]["pending_extraction"]
+    result = lib.reextract("bundle", selected["review"]["revision"])
+    assert result["class"]["name"] == "Receipt"
+    assert result["recognition"]["page_detail"] == "fine"
+    assert result["recognition"]["page_content"] == "table"
+    assert result["recognition"]["page_model"] == granite.page_model
+    expected_timeout = RecognitionSettings().document_timeout if legacy else 95
+    assert result["recognition"]["document_timeout"] == expected_timeout
+    assert lib.store.results.source("bundle", pdf.name)["conversion_key"] == key
+    assert readings == ["standard", granite.page_model]
 
 
 def test_legacy_plan_uses_defaults_for_missing_recognition_options(workspace):
@@ -392,6 +463,8 @@ def test_legacy_plan_uses_defaults_for_missing_recognition_options(workspace):
         plan["options"].pop(key)
     plan["options"]["force_ocr"] = True
     with lib.store.connection() as db:
+        db.execute("UPDATE results SET payload=json_remove(payload,'$.recognition')")
+        db.execute("UPDATE conversions SET settings='{}'")
         db.execute(
             "UPDATE metadata SET value=? WHERE key='extraction_plan'",
             (json.dumps(plan),),
@@ -621,6 +694,16 @@ def test_group_recognition_dialog_prefills_settings_and_runs_on_submit(workspace
             await user.should_see("Re-extracted bundle.", retries=30)
             assert status.type == "positive" and not status.spinner
             assert status.timeout == 0 and status.close_button == "OK"
+            user.find(marker="result-menu").click()
+            user.find(marker="reextract").click()
+            await user.should_see("Re-extract bundle")
+            assert (
+                next(iter(user.find(marker="table-mode").elements)).value == "predicted"
+            )
+            assert next(iter(user.find("OCR engine").elements)).value == "rapidocr"
+            assert (
+                next(iter(user.find("Document timeout (seconds)").elements)).value == 90
+            )
 
     try:
         asyncio.run(scenario())

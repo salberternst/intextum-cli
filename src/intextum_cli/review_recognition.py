@@ -19,10 +19,12 @@ from .view import Library
 
 
 class RecognitionForm:
-    def __init__(self, library: Library):
-        self.recorded = recorded_recognition(library)
+    def __init__(self, library: Library, result: dict | None = None):
+        self.recorded = recorded_recognition(library, result)
         ui.label(
-            "The last CLI run supplies the defaults. Changes apply to this run only."
+            "Starts with this group’s last recognition settings."
+            if result is not None
+            else "The last CLI run supplies the defaults for this batch."
         ).classes("text-sm muted")
         self.page_model = (
             ui.select(
