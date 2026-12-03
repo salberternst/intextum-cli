@@ -166,9 +166,10 @@ including when switching back to an earlier class.
 Choose **⋮ → Re-extract group…** and adjust the table mode, OCR engine, OCR
 languages, full-page OCR, drawn-mark detection, or document timeout. Enter
 language codes for the selected engine, separated by commas. Clear the language
-field to use the engine's defaults. Click **Re-extract** to run with those
-settings. See [Document conversion](conversion.md) for table modes and engine
-requirements.
+field to use the engine's defaults. After you click **Re-extract**, a spinner
+next to the group name stays visible until extraction and any configured
+verification finish. The outcome stays on screen until you click **OK**.
+See [Document conversion](conversion.md) for table modes and engine requirements.
 
 Each dialog starts with the settings from the last full `intextum extract` run.
 Changes apply to the selected group or batch for this run only.

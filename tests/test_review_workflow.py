@@ -1,5 +1,6 @@
 import asyncio
 import json
+from threading import Event
 
 import pytest
 
@@ -529,7 +530,7 @@ def test_viewer_class_extraction_and_review_controls(workspace):
                     if el.text == "Re-extract"
                 }
             UserInteraction(user, extract, None).click()
-            await user.should_see("Group re-extracted.", retries=30)
+            await user.should_see("Re-extracted bundle.", retries=30)
             assert lib.result("bundle")["class"]["name"] == "Receipt"
             user.find("Mark reviewed").click()
             await user.should_see("Reopen review", retries=30)
@@ -554,6 +555,14 @@ def test_group_recognition_dialog_prefills_settings_and_runs_on_submit(workspace
     extract(table_mode="docling", ocr_engine="tesseract", ocr_languages=["eng"])
     before = len(llm.calls)
     original = lib.result("bundle")
+    finish = Event()
+    handler = llm.handler
+
+    def wait_for_finish(*args):
+        assert finish.wait(timeout=10)
+        return handler(*args)
+
+    llm.handler = wait_for_finish
 
     async def scenario():
         async def page():
@@ -583,7 +592,16 @@ def test_group_recognition_dialog_prefills_settings_and_runs_on_submit(workspace
             assert lib.result("bundle") == original
             user.find("Document timeout (seconds)").type("90")
             user.find(kind=ui.button, content="Re-extract").click()
-            await user.should_see("Group re-extracted.", retries=30)
+            try:
+                await user.should_see("Re-extracting bundle…", retries=30)
+                (status,) = user.find(ui.notification).elements
+                assert status.spinner and status.timeout == 0
+                assert not status.close_button
+            finally:
+                finish.set()
+            await user.should_see("Re-extracted bundle.", retries=30)
+            assert status.type == "positive" and not status.spinner
+            assert status.timeout == 0 and status.close_button == "OK"
 
     try:
         asyncio.run(scenario())

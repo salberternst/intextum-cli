@@ -394,7 +394,13 @@ class ReviewActions:
     async def run_extraction(
         self, slug: str, result: dict, recognition: RecognitionSettings | None
     ):
-        ui.notify("Re-extracting group…")
+        group = result["group"]
+        status = ui.notification(
+            f"Re-extracting {group}…",
+            spinner=True,
+            timeout=None,
+            position="bottom-right",
+        )
         try:
             updated = await run.io_bound(
                 self.library.reextract,
@@ -402,12 +408,20 @@ class ReviewActions:
                 result["review"]["revision"],
                 recognition=recognition,
             )
-            if updated.get("status") == "failed":
-                ui.notify(updated.get("error") or "Extraction failed", type="negative")
-            else:
-                ui.notify("Group re-extracted. Check its fields, then mark reviewed.")
         except Exception as exc:  # model, network, and conversion errors
-            ui.notify(str(exc), type="negative")
+            status.type = "negative"
+            status.message = f"Could not re-extract {group}. {exc}"
+        else:
+            if updated.get("status") == "failed":
+                status.type = "negative"
+                status.message = f"Re-extraction failed for {group}."
+                if error := updated.get("error"):
+                    status.message += f" {error}"
+            else:
+                status.type = "positive"
+                status.message = f"Re-extracted {group}. Check its fields."
         finally:
+            status.spinner = False
+            status.close_button = "OK"
             self.busy = False
             await self.on_saved()
