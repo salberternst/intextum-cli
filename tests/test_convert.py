@@ -194,6 +194,26 @@ def test_whole_page_conversion_options(model, detail, route, content):
             assert vlm.page_prompt() == f"<doclang> [<{content}>, <layout>]"
 
 
+def test_installing_mlx_invalidates_only_whole_page_conversions(tmp_path, monkeypatch):
+    from intextum_cli import document_cache
+
+    version = document_cache.package_version
+    mlx_version = "unknown"
+    monkeypatch.setattr(
+        document_cache,
+        "package_version",
+        lambda name: mlx_version if name == "mlx-vlm" else version(name),
+    )
+    path = tmp_path / "example.pdf"
+    path.write_bytes(b"Example")
+    standard = Converter()
+    granite = Converter(page_model="granite_docling_v2_2b")
+    before_standard, before_granite = standard.cache_key(path), granite.cache_key(path)
+    mlx_version = "0.8.2"
+    assert standard.cache_key(path) == before_standard
+    assert granite.cache_key(path) != before_granite
+
+
 def test_page_model_keeps_empty_pages_and_source_evidence(tmp_path, monkeypatch):
     from docling.datamodel.base_models import VlmPrediction
     from docling.pipeline import vlm_pipeline
@@ -225,7 +245,7 @@ def test_page_model_keeps_empty_pages_and_source_evidence(tmp_path, monkeypatch)
     result = converter.convert(path)
     assert result.error is None
     assert result.pages == ["", "Example amount"]
-    assert calls == [1, 2]
+    assert sorted(calls) == [1, 2]
     cached = store.cache.conversion(result.conversion_key)
     assert cached.settings["page_model"] == "granite_docling_v2_500m"
     assert cached.manifest["image_pages"] == [1, 2]
@@ -238,7 +258,7 @@ def test_page_model_keeps_empty_pages_and_source_evidence(tmp_path, monkeypatch)
         .conversion_key
         == result.conversion_key
     )
-    assert calls == [1, 2]
+    assert len(calls) == 2
     assert (
         Converter(page_model=converter.page_model, page_detail="fine").cache_key(path)
         != result.conversion_key

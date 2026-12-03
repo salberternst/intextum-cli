@@ -34,6 +34,10 @@ def package_version(name: str) -> str:
 
 def page_model_settings(page_model: str, page_detail: str, page_content: str) -> dict:
     settings = {"page_model": page_model}
+    # Installing MLX changes the engine Docling can select for these models.
+    mlx_version = package_version("mlx-vlm")
+    if mlx_version != "unknown":
+        settings["mlx_vlm"] = mlx_version
     if page_model in V2_PAGE_MODELS:
         settings["page_content"] = page_content
     if page_model == "granite_docling_v2_500m":

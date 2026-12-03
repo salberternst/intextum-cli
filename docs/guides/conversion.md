@@ -89,8 +89,8 @@ with `--table-mode docling`. Granite reads each detected table image and
 generates the cell contents along with the rows and columns. With Granite,
 `predicted` produces the same cells as `docling`. Use `ruled` if you also
 want ruled-form reconstruction. The page OCR engine remains selectable.
-Docling downloads the weights on first use and runs this table model locally
-on CPU on macOS. [IBM Granite Vision model card](https://huggingface.co/ibm-granite/granite-vision-4.1-4b)
+Docling downloads the weights on first use and runs this table model locally.
+[IBM Granite Vision model card](https://huggingface.co/ibm-granite/granite-vision-4.1-4b)
 
 ## Whole-page models
 
@@ -100,6 +100,11 @@ read each rendered page locally, using a single model for its text, layout
 and tables. Other file formats continue to use their native readers.
 Install the page-model dependencies with `python -m pip install -e ".[ui,granite]"`
 from this checkout. Docling downloads each selected checkpoint on first use.
+On Apple Silicon the `granite` extra installs `mlx-vlm`. Docling automatically
+selects MLX when Metal is available. The V2 models use the same weights with
+MLX and Transformers. Installing MLX gives whole-page conversions a new cache
+key, so a previous CPU run can be repeated from the viewer.
+[Docling model catalog](https://docling-project.github.io/docling/usage/model_catalog/)
 
 | Page model | Controls |
 | --- | --- |
