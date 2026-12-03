@@ -10,7 +10,12 @@ import logging
 import re
 from collections.abc import Sequence
 
-from .config import DEFAULT_OCR_DPI, DEFAULT_TABLE_MODEL
+from .config import (
+    DEFAULT_OCR_DPI,
+    DEFAULT_TABLE_MODEL,
+    PAGE_MODEL_SUFFIXES,
+    V2_PAGE_MODELS,
+)
 from .document_model import element_index
 from .store import WorkspaceStore
 
@@ -25,6 +30,15 @@ def package_version(name: str) -> str:
         return importlib.metadata.version(name)
     except importlib.metadata.PackageNotFoundError:
         return "unknown"
+
+
+def page_model_settings(page_model: str, page_detail: str, page_content: str) -> dict:
+    settings = {"page_model": page_model}
+    if page_model in V2_PAGE_MODELS:
+        settings["page_content"] = page_content
+    if page_model == "granite_docling_v2_500m":
+        settings["page_detail"] = page_detail
+    return settings
 
 
 class DocumentStore:
@@ -42,6 +56,9 @@ class DocumentStore:
         ocr_languages: Sequence[str] = (),
         table_mode: str = "ruled",
         table_model: str = DEFAULT_TABLE_MODEL,
+        page_model: str = "standard",
+        page_detail: str = "auto",
+        page_content: str = "full",
         detect_marks: bool = False,
     ) -> dict:
         settings = {
@@ -51,15 +68,22 @@ class DocumentStore:
             "suffix": suffix.lower(),
             "docling": package_version("docling"),
             "core": package_version("docling-core"),
-            "ocr": "force" if force_ocr else "auto",
-            "ocr_engine": ocr_engine,
-            "ocr_languages": list(ocr_languages),
-            "table_mode": table_mode,
-            "detect_marks": detect_marks,
             "page_images": True,
             "picture_images": True,
             "images_scale": 1.0,
         }
+        if page_model != "standard" and suffix.lower() in PAGE_MODEL_SUFFIXES:
+            return {
+                **settings,
+                **page_model_settings(page_model, page_detail, page_content),
+            }
+        settings.update(
+            ocr="force" if force_ocr else "auto",
+            ocr_engine=ocr_engine,
+            ocr_languages=list(ocr_languages),
+            table_mode=table_mode,
+            detect_marks=detect_marks,
+        )
         # Existing conversions already used the engine's default resolution.
         if ocr_dpi != DEFAULT_OCR_DPI:
             settings["ocr_dpi"] = ocr_dpi
@@ -79,6 +103,9 @@ class DocumentStore:
         ocr_languages: Sequence[str] = (),
         table_mode: str = "ruled",
         table_model: str = DEFAULT_TABLE_MODEL,
+        page_model: str = "standard",
+        page_detail: str = "auto",
+        page_content: str = "full",
         detect_marks: bool = False,
     ) -> str:
         options = DocumentStore.options(
@@ -90,6 +117,9 @@ class DocumentStore:
             ocr_languages=ocr_languages,
             table_mode=table_mode,
             table_model=table_model,
+            page_model=page_model,
+            page_detail=page_detail,
+            page_content=page_content,
             detect_marks=detect_marks,
         )
         return hashlib.sha256(json.dumps(options, sort_keys=True).encode()).hexdigest()
@@ -167,6 +197,9 @@ class DocumentStore:
         ocr_languages: Sequence[str] = (),
         table_mode: str = "ruled",
         table_model: str = DEFAULT_TABLE_MODEL,
+        page_model: str = "standard",
+        page_detail: str = "auto",
+        page_content: str = "full",
         detect_marks: bool = False,
     ) -> dict:
         manifest, data, assets = self.prepare(
@@ -197,6 +230,9 @@ class DocumentStore:
                 ocr_languages=ocr_languages,
                 table_mode=table_mode,
                 table_model=table_model,
+                page_model=page_model,
+                page_detail=page_detail,
+                page_content=page_content,
                 detect_marks=detect_marks,
             ),
             preserve_text=True,

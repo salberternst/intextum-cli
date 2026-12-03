@@ -11,6 +11,7 @@ from .config import (
     OCR_DPI_VALUES,
     OCR_ENGINES,
     TABLE_MODES,
+    V2_PAGE_MODELS,
     RecognitionSettings,
 )
 from .reextraction import recorded_recognition
@@ -23,6 +24,73 @@ class RecognitionForm:
         ui.label(
             "The last CLI run supplies the defaults. Changes apply to this run only."
         ).classes("text-sm muted")
+        self.page_model = (
+            ui.select(
+                {
+                    "standard": "Standard (OCR and table model)",
+                    "granite_docling": "Granite Docling 258M",
+                    "granite_docling_v2_500m": "Granite Docling V2 500M",
+                    "granite_docling_v2_2b": "Granite Docling V2 2B",
+                },
+                label="Page model (PDF and images)",
+                value=self.recorded.page_model,
+            )
+            .props("outlined dense")
+            .classes("w-full")
+        )
+        with (
+            ui.column()
+            .classes("w-full gap-3")
+            .bind_visibility_from(
+                self.page_model, "value", lambda value: value == "standard"
+            )
+        ):
+            self._standard_controls()
+        self.page_content = (
+            ui.select(
+                {
+                    "full": "Full page",
+                    "table": "Tables",
+                    "ocr": "Text",
+                    "formula": "Formulas",
+                },
+                label="Page content",
+                value=self.recorded.page_content,
+            )
+            .props("outlined dense")
+            .bind_visibility_from(
+                self.page_model, "value", lambda value: value in V2_PAGE_MODELS
+            )
+        )
+        self.page_detail = (
+            ui.select(
+                {"auto": "Automatic per page", "coarse": "Coarse", "fine": "Fine"},
+                label="Page detail",
+                value=self.recorded.page_detail,
+            )
+            .props("outlined dense")
+            .bind_visibility_from(
+                self.page_model,
+                "value",
+                lambda value: value == "granite_docling_v2_500m",
+            )
+        )
+        ui.label("The first run downloads the selected page model.").classes(
+            "text-sm muted"
+        ).bind_visibility_from(
+            self.page_model, "value", lambda value: value != "standard"
+        )
+        self.timeout = ui.number(
+            "Document timeout (seconds)",
+            value=self.recorded.document_timeout,
+            validation={
+                "Enter a positive timeout": lambda v: (
+                    v is not None and math.isfinite(v) and v > 0
+                )
+            },
+        ).props("outlined dense")
+
+    def _standard_controls(self):
         with ui.grid(columns=2).classes("w-full gap-3"):
             self.tables = (
                 ui.select(
@@ -43,7 +111,9 @@ class RecognitionForm:
                 value=self.recorded.table_model,
             ).props("outlined dense")
             self.engine = ui.select(
-                list(OCR_ENGINES), label="OCR engine", value=self.recorded.ocr_engine
+                list(OCR_ENGINES),
+                label="OCR engine",
+                value=self.recorded.ocr_engine,
             ).props("outlined dense")
             self.languages = ui.input(
                 "OCR languages",
@@ -84,20 +154,13 @@ class RecognitionForm:
 
             self.engine.on_value_change(change_engine)
             update_resolution()
-            self.timeout = ui.number(
-                "Document timeout (seconds)",
-                value=self.recorded.document_timeout,
-                validation={
-                    "Enter a positive timeout": lambda v: (
-                        v is not None and math.isfinite(v) and v > 0
-                    )
-                },
-            ).props("outlined dense")
         ui.label(
             "Choose docling to keep Granite’s table cells. "
             "The first run downloads the model weights."
         ).classes("text-sm muted").bind_visibility_from(
-            self.table_model, "value", lambda value: value == "granite-vision-4.1-4b"
+            self.table_model,
+            "value",
+            lambda value: value == "granite-vision-4.1-4b",
         )
         self.force = ui.checkbox("OCR every page", value=self.recorded.force_ocr)
         self.marks = ui.checkbox(
@@ -108,17 +171,29 @@ class RecognitionForm:
         if not self.timeout.validate():
             return None
         values = {
-            "table_mode": self.tables.value,
-            "table_model": self.table_model.value,
-            "ocr_engine": self.engine.value,
-            "ocr_dpi": self.dpi.value,
-            "ocr_languages": [
-                code.strip() for code in self.languages.value.split(",") if code.strip()
-            ],
+            "page_model": self.page_model.value,
             "document_timeout": self.timeout.value,
-            "force_ocr": self.force.value,
-            "detect_marks": self.marks.value,
         }
+        if self.page_model.value == "standard":
+            values.update(
+                {
+                    "table_mode": self.tables.value,
+                    "table_model": self.table_model.value,
+                    "ocr_engine": self.engine.value,
+                    "ocr_dpi": self.dpi.value,
+                    "ocr_languages": [
+                        code.strip()
+                        for code in self.languages.value.split(",")
+                        if code.strip()
+                    ],
+                    "force_ocr": self.force.value,
+                    "detect_marks": self.marks.value,
+                }
+            )
+        if self.page_model.value in V2_PAGE_MODELS:
+            values["page_content"] = self.page_content.value
+        if self.page_model.value == "granite_docling_v2_500m":
+            values["page_detail"] = self.page_detail.value
         return RecognitionSettings.model_validate(
             {
                 key: value

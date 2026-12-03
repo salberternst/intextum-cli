@@ -153,6 +153,109 @@ def test_granite_recognizes_tables_alongside_the_selected_ocr(mode):
         assert options.ocr_options.kind == "rapidocr"
 
 
+@pytest.mark.parametrize(
+    "model,detail,route,content",
+    [
+        ("granite_docling", "auto", None, "full"),
+        ("granite_docling_v2_500m", "auto", "auto", "full"),
+        ("granite_docling_v2_500m", "coarse", False, "formula"),
+        ("granite_docling_v2_500m", "fine", True, "table"),
+        ("granite_docling_v2_2b", "auto", None, "ocr"),
+    ],
+)
+def test_whole_page_conversion_options(model, detail, route, content):
+    from docling.datamodel.base_models import InputFormat
+    from docling.pipeline.vlm_pipeline import VlmPipeline
+
+    converter = Converter(
+        page_model=model, page_detail=detail, page_content=content, document_timeout=700
+    )
+    docling = converter._page_converter()
+    assert converter._page_converter() is docling
+    for fmt in (InputFormat.PDF, InputFormat.IMAGE):
+        config = docling.format_to_options[fmt]
+        assert config.pipeline_cls is VlmPipeline
+        assert config.pipeline_options.document_timeout == 700
+        vlm = config.pipeline_options.vlm_options
+        assert vlm.model_spec.default_repo_id.lower() == (
+            "ibm-granite/granite-docling-258m"
+            if model == "granite_docling"
+            else "ibm-granite/" + model.replace("_", "-")
+        )
+        assert (
+            vlm.model_spec.extra_generation_config.get(
+                "extra_processor_kwargs", {}
+            ).get("fine_route")
+            == route
+        )
+        if content == "full":
+            assert vlm.doclang.tasks is None
+        else:
+            assert vlm.page_prompt() == f"<doclang> [<{content}>, <layout>]"
+
+
+def test_page_model_keeps_empty_pages_and_source_evidence(tmp_path, monkeypatch):
+    from docling.datamodel.base_models import VlmPrediction
+    from docling.pipeline import vlm_pipeline
+    from reportlab.pdfgen.canvas import Canvas
+
+    path = tmp_path / "example.pdf"
+    pdf = Canvas(str(path))
+    for _ in range(2):
+        pdf.drawString(10, 100, "Example page")
+        pdf.showPage()
+    pdf.save()
+    calls = []
+
+    def fake_inference(conversion, pages):
+        for page in pages:
+            calls.append(page.page_no)
+            box = "".join(f'<location value="{n}"/>' for n in (30, 40, 100, 120))
+            element = f"<text>{box}Example amount</text>" if page.page_no == 2 else ""
+            page.predictions.vlm_response = VlmPrediction(
+                text=f"<doclang>{element}</doclang>"
+            )
+            yield page
+
+    monkeypatch.setattr(
+        vlm_pipeline, "VlmConvertModel", lambda **kwargs: fake_inference
+    )
+    store = WorkspaceStore(tmp_path / "workspace.sqlite", create=True)
+    converter = Converter(store, page_model="granite_docling_v2_500m")
+    result = converter.convert(path)
+    assert result.error is None
+    assert result.pages == ["", "Example amount"]
+    assert calls == [1, 2]
+    cached = store.cache.conversion(result.conversion_key)
+    assert cached.settings["page_model"] == "granite_docling_v2_500m"
+    assert cached.manifest["image_pages"] == [1, 2]
+    assert {el["page"] for el in result.elements} == {2}
+    assert (
+        Converter(
+            store, page_model=converter.page_model, force_ocr=True, detect_marks=True
+        )
+        .convert(path)
+        .conversion_key
+        == result.conversion_key
+    )
+    assert calls == [1, 2]
+    assert (
+        Converter(page_model=converter.page_model, page_detail="fine").cache_key(path)
+        != result.conversion_key
+    )
+    assert (
+        Converter(page_model=converter.page_model, page_content="table").cache_key(path)
+        != result.conversion_key
+    )
+    assert (
+        Converter(page_model="granite_docling_v2_2b").cache_key(path)
+        != result.conversion_key
+    )
+    other = tmp_path / "example.txt"
+    other.write_text("Example native text")
+    assert converter.cache_key(other) == Converter().cache_key(other)
+
+
 @pytest.mark.parametrize("mode,reconstructed", [("ruled", 1), ("predicted", 0)])
 def test_only_ruled_table_mode_reconstructs_ruled_forms(
     tmp_path, monkeypatch, mode, reconstructed

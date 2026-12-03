@@ -35,6 +35,9 @@ class Options:
     overrides: dict[str, dict[str, list[Path] | None]] = field(default_factory=dict)
     ocr_dpi: int = DEFAULT_OCR_DPI
     table_model: str = DEFAULT_TABLE_MODEL
+    page_model: str = "standard"
+    page_detail: str = "auto"
+    page_content: str = "full"
 
 
 @dataclass

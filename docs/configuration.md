@@ -70,6 +70,9 @@ document processing.
 | `INTEXTUM_OCR_LANGUAGES` | `--ocr-language` (repeatable) | Engine defaults |
 | `INTEXTUM_TABLE_MODE` | `--table-mode` | `ruled` |
 | `INTEXTUM_TABLE_MODEL` | `--table-model` | `tableformer` |
+| `INTEXTUM_PAGE_MODEL` | `--page-model` | `standard` |
+| `INTEXTUM_PAGE_DETAIL` | `--page-detail` | `auto` |
+| `INTEXTUM_PAGE_CONTENT` | `--page-content` | `full` |
 | `INTEXTUM_DETECT_MARKS` | `--detect-marks`, `--no-detect-marks` | `false` |
 | `INTEXTUM_DOCUMENT_TIMEOUT` | `--document-timeout` | `180` |
 | `INTEXTUM_VERIFIER_MODEL` | `--verifier-model` | Unset; verification disabled |

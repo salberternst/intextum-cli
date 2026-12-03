@@ -6,11 +6,35 @@ import argparse
 from pathlib import Path
 
 from . import __version__
-from .config import OCR_DPI_VALUES, OCR_ENGINES, TABLE_MODELS, TABLE_MODES
+from .config import (
+    OCR_DPI_VALUES,
+    OCR_ENGINES,
+    PAGE_CONTENTS,
+    PAGE_DETAILS,
+    PAGE_MODELS,
+    TABLE_MODELS,
+    TABLE_MODES,
+)
 
 
 def _add_ocr_args(parser: argparse.ArgumentParser) -> None:
     group = parser.add_argument_group("recognition")
+    group.add_argument(
+        "--page-model",
+        choices=PAGE_MODELS,
+        help="PDF and image conversion with standard OCR and tables (default) "
+        "or a local whole-page Granite Docling model (INTEXTUM_PAGE_MODEL)",
+    )
+    group.add_argument(
+        "--page-detail",
+        choices=PAGE_DETAILS,
+        help="Granite Docling V2 500M detail level (default: auto per page)",
+    )
+    group.add_argument(
+        "--page-content",
+        choices=PAGE_CONTENTS,
+        help="Content to recognize with Granite Docling V2 (default: full page)",
+    )
     group.add_argument("--force-ocr", action="store_true", help="OCR every page")
     group.add_argument(
         "--ocr-engine",

@@ -74,14 +74,45 @@ def test_ocr_settings_invalidate_extraction(tmp_path, settings):
     )
 
 
-def test_ocr_resolution_invalidates_extraction(tmp_path):
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"ocr_dpi": 300},
+        {"page_model": "granite_docling_v2_2b"},
+        {
+            "page_model": "granite_docling_v2_500m",
+            "page_detail": "fine",
+            "page_content": "table",
+        },
+    ],
+)
+def test_pdf_recognition_settings_invalidate_extraction(tmp_path, changes):
     path = tmp_path / "example.pdf"
     path.write_bytes(b"Example")
     group = Group("Example", tmp_path, [path])
     options = Options(classes=[], model="test", ocr_engine="ocrmac")
     initial = fingerprints.fingerprint(group, options)
-    options.ocr_dpi = 300
+    for key, value in changes.items():
+        setattr(options, key, value)
     assert fingerprints.fingerprint(group, options) != initial
+
+
+def test_native_group_invalidated_when_attachment_recognition_changes(tmp_path):
+    schema = DocumentClass.model_validate(
+        {
+            "class": "Example",
+            "fields": [{"name": "item", "external": {"classes": ["Appendix"]}}],
+        }
+    )
+    path = tmp_path / "example.txt"
+    path.write_text("Example with a separate attachment")
+    group = Group("Example", tmp_path, [path])
+    options = Options(
+        classes=[schema], model="test", page_model="granite_docling_v2_500m"
+    )
+    before = fingerprints.fingerprint(group, options)
+    options.page_content = "table"
+    assert fingerprints.fingerprint(group, options) != before
 
 
 def test_from_path_fingerprint_follows_captured_values_not_location(tmp_path):

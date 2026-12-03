@@ -21,6 +21,9 @@ ENV_NAMES = (
     "INTEXTUM_OCR_LANGUAGES",
     "INTEXTUM_TABLE_MODE",
     "INTEXTUM_TABLE_MODEL",
+    "INTEXTUM_PAGE_MODEL",
+    "INTEXTUM_PAGE_DETAIL",
+    "INTEXTUM_PAGE_CONTENT",
     "INTEXTUM_DETECT_MARKS",
 )
 
@@ -218,6 +221,9 @@ def test_recognition_settings_reject_invalid_document_timeout(tmp_path, raw):
         "INTEXTUM_OCR_DPI=unknown",
         "INTEXTUM_TABLE_MODE=guess",
         "INTEXTUM_TABLE_MODEL=guess",
+        "INTEXTUM_PAGE_MODEL=guess",
+        "INTEXTUM_PAGE_DETAIL=guess",
+        "INTEXTUM_PAGE_CONTENT=guess",
         "INTEXTUM_DETECT_MARKS=maybe",
     ],
 )
@@ -285,6 +291,9 @@ def test_extract_passes_project_settings_to_client_and_pipeline(
         captured["ocr_languages"] = kwargs["converter"].ocr_languages
         captured["table_mode"] = kwargs["converter"].table_mode
         captured["table_model"] = kwargs["converter"].table_model
+        captured["page_model"] = kwargs["converter"].page_model
+        captured["page_detail"] = kwargs["converter"].page_detail
+        captured["page_content"] = kwargs["converter"].page_content
         captured["document_timeout"] = kwargs["converter"].document_timeout
         return Summary()
 
@@ -311,6 +320,12 @@ def test_extract_passes_project_settings_to_client_and_pipeline(
         "docling",
         "--table-model",
         "tableformer-v2",
+        "--page-model",
+        "granite_docling_v2_500m",
+        "--page-detail",
+        "fine",
+        "--page-content",
+        "table",
         "--document-timeout",
         "600",
     ]
@@ -332,6 +347,13 @@ def test_extract_passes_project_settings_to_client_and_pipeline(
         captured["options"].table_model == captured["table_model"] == "tableformer-v2"
     )
     assert captured["options"].document_timeout == captured["document_timeout"] == 600
+    assert (
+        captured["options"].page_model
+        == captured["page_model"]
+        == "granite_docling_v2_500m"
+    )
+    assert captured["options"].page_detail == captured["page_detail"] == "fine"
+    assert captured["options"].page_content == captured["page_content"] == "table"
     assert (
         captured["options"].max_output_tokens == captured["max_output_tokens"] == 8192
     )

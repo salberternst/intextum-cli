@@ -163,6 +163,13 @@ including when switching back to an earlier class.
 
 ## Re-extraction settings
 
+Under **Page model (PDF and images)**, choose **Standard** to select separate
+OCR and table models, or select **Granite Docling 258M**, **Granite Docling V2
+500M** or **Granite Docling V2 2B** for whole-page conversion. With V2,
+**Page content** selects the full page, tables, text or formulas. The 500M
+model also offers **Page detail**, including **Automatic per page** and
+**Fine** for small print. These controls are shared by the group and list dialogs.
+
 Choose **⋮ → Re-extract group…** and adjust the table model, table mode, OCR engine, OCR
 resolution, languages, full-page OCR, drawn-mark detection, or document timeout.
 For a German scan, try **rapidocr**, **OCR every page**, **300 DPI** and

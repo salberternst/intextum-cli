@@ -92,6 +92,34 @@ want ruled-form reconstruction. The page OCR engine remains selectable.
 Docling downloads the weights on first use and runs this table model locally
 on CPU on macOS. [IBM Granite Vision model card](https://huggingface.co/ibm-granite/granite-vision-4.1-4b)
 
+## Whole-page models
+
+`--page-model` selects how PDFs and images are read. The default `standard`
+uses the OCR, table and drawn-mark settings above. The Granite Docling models
+read each rendered page locally, using a single model for its text, layout
+and tables. Other file formats continue to use their native readers.
+Install the page-model dependencies with `python -m pip install -e ".[ui,granite]"`
+from this checkout. Docling downloads each selected checkpoint on first use.
+
+| Page model | Controls |
+| --- | --- |
+| `granite_docling` | Granite Docling 258M reads the full page. |
+| `granite_docling_v2_500m` | V2 500M selects detail per page by default. Choose `--page-detail fine` for every page or `coarse` for lower visual detail. |
+| `granite_docling_v2_2b` | V2 2B reads the page at its native detail level. |
+
+Both V2 models return DocLang, which Docling converts into the structured
+document used for the viewer, source text and evidence links. The default
+`--page-content full` reads the whole page. Choose `table`, `ocr`, or `formula`
+to extract only that content with layout positions. This also limits the
+source text available to subsequent field extraction.
+
+```bash
+intextum convert example.pdf --page-model granite_docling_v2_500m --page-detail fine --page-content table
+```
+
+The same options apply to `intextum extract` and viewer re-extraction.
+[IBM’s Granite Docling V2 release](https://huggingface.co/blog/ibm-granite/granite-docling-v2-compact-vision-language-models)
+
 ## Detecting drawn marks
 
 `--detect-marks` tags text inside large ruled forms that a line underlines,

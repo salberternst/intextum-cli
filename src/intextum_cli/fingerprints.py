@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .convert import file_digest
-from .document_cache import DocumentStore
+from .document_cache import DocumentStore, page_model_settings
 from .groups import Group
 from .llm_types import generation_settings
 from .processing import Options, SourceScope
@@ -97,6 +97,9 @@ def fingerprint(
                 ocr_languages=options.ocr_languages,
                 table_mode=options.table_mode,
                 table_model=options.table_model,
+                page_model=options.page_model,
+                page_detail=options.page_detail,
+                page_content=options.page_content,
                 detect_marks=options.detect_marks,
             )
             for p in group.files
@@ -114,5 +117,10 @@ def fingerprint(
         "max_chars": options.max_chars,
         "retries": options.retries,
     }
+    # A native-format group can still extract fields from PDF attachments.
+    if external and options.page_model != "standard":
+        payload["external_page_recognition"] = page_model_settings(
+            options.page_model, options.page_detail, options.page_content
+        )
     encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
     return hashlib.sha256(encoded).hexdigest()

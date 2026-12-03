@@ -15,8 +15,13 @@ from .config import (
     DEFAULT_OCR_DPI,
     DEFAULT_TABLE_MODEL,
     OCR_ENGINES,
+    PAGE_CONTENTS,
+    PAGE_DETAILS,
+    PAGE_MODEL_SUFFIXES,
+    PAGE_MODELS,
     TABLE_MODELS,
     TABLE_MODES,
+    V2_PAGE_MODELS,
     parse_ocr_dpi,
 )
 from .conversion_marks import mark_cancellations
@@ -160,11 +165,6 @@ def compact_text(text: str) -> str:
     return "\n".join(lines).strip()
 
 
-_OCR_SUFFIXES = frozenset({".pdf"}) | frozenset(
-    {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
-)
-
-
 class Converter:
     """Converts files to text; the Docling pipeline is built on first use.
 
@@ -184,6 +184,9 @@ class Converter:
         ocr_languages: list[str] | tuple[str, ...] = (),
         table_mode: str = "ruled",
         table_model: str = DEFAULT_TABLE_MODEL,
+        page_model: str = "standard",
+        page_detail: str = "auto",
+        page_content: str = "full",
         detect_marks: bool = False,
         document_timeout: float = DEFAULT_DOCUMENT_TIMEOUT,
     ):
@@ -193,6 +196,12 @@ class Converter:
             raise ValueError(f"unknown table mode: {table_mode}")
         if table_model not in TABLE_MODELS:
             raise ValueError(f"unknown table model: {table_model}")
+        if page_model not in PAGE_MODELS:
+            raise ValueError(f"unknown page model: {page_model}")
+        if page_detail not in PAGE_DETAILS or page_content not in PAGE_CONTENTS:
+            raise ValueError(
+                f"unknown page detail or content: {page_detail}, {page_content}"
+            )
         self.store = store
         self.force_ocr = force_ocr
         self.ocr_engine = ocr_engine
@@ -200,10 +209,14 @@ class Converter:
         self.ocr_languages = tuple(ocr_languages)
         self.table_mode = table_mode
         self.table_model = table_model
+        self.page_model = page_model
+        self.page_detail = page_detail
+        self.page_content = page_content
         self.detect_marks = detect_marks
         self.document_timeout = document_timeout
         self._docling = None
         self._docling_ocr = None
+        self._docling_vlm = None
         self._memory: dict[str, ConvertedFile] = {}
         self.documents = DocumentStore(store) if store else None
         self._conversion_lock = threading.RLock()
@@ -290,6 +303,67 @@ class Converter:
             }
         )
 
+    def _uses_page_model(self, path: Path) -> bool:
+        return (
+            self.page_model != "standard" and path.suffix.lower() in PAGE_MODEL_SUFFIXES
+        )
+
+    def _page_converter(self):
+        if self._docling_vlm is not None:
+            return self._docling_vlm
+
+        from docling.datamodel.base_models import InputFormat
+        from docling.document_converter import (
+            DocumentConverter,
+            ImageFormatOption,
+            PdfFormatOption,
+        )
+
+        try:
+            from docling.datamodel.pipeline_options import (
+                VlmConvertOptions,
+                VlmPipelineOptions,
+            )
+            from docling.pipeline.vlm_pipeline import VlmPipeline
+        except ImportError as exc:
+            raise ValueError(
+                "Install intextum-cli[granite] for whole-page models."
+            ) from exc
+        preset = self.page_model
+        if preset not in VlmConvertOptions.list_preset_ids():
+            raise ValueError(f"Install intextum-cli[granite] to use {preset}.")
+        vlm = VlmConvertOptions.from_preset(preset)
+        if preset in V2_PAGE_MODELS and self.page_content != "full":
+            from docling.datamodel.pipeline_options import DocLangOptions
+            from docling.datamodel.vlm_prompts import DocLangTask
+
+            vlm.doclang = DocLangOptions(
+                tasks=[DocLangTask(self.page_content), DocLangTask.LAYOUT]
+            )
+        if preset == "granite_docling_v2_500m":
+            vlm.model_spec.extra_generation_config["extra_processor_kwargs"] = {
+                "fine_route": {"auto": "auto", "coarse": False, "fine": True}[
+                    self.page_detail
+                ]
+            }
+        options = VlmPipelineOptions(
+            vlm_options=vlm,
+            generate_page_images=True,
+            generate_picture_images=True,
+            document_timeout=self.document_timeout,
+        )
+        self._docling_vlm = DocumentConverter(
+            format_options={
+                InputFormat.PDF: PdfFormatOption(
+                    pipeline_cls=VlmPipeline, pipeline_options=options
+                ),
+                InputFormat.IMAGE: ImageFormatOption(
+                    pipeline_cls=VlmPipeline, pipeline_options=options
+                ),
+            }
+        )
+        return self._docling_vlm
+
     def cache_key(self, path: Path) -> str:
         # Document and text share one identity, including extension and Core version.
         return DocumentStore.key(
@@ -301,6 +375,9 @@ class Converter:
             ocr_languages=self.ocr_languages,
             table_mode=self.table_mode,
             table_model=self.table_model,
+            page_model=self.page_model,
+            page_detail=self.page_detail,
+            page_content=self.page_content,
             detect_marks=self.detect_marks,
         )
 
@@ -351,13 +428,16 @@ class Converter:
                 pages=[compact_text(page) for page in pages],
                 paged=paged,
                 notes=notes,
-                force_ocr=self.force_ocr,
+                force_ocr=self.force_ocr and not self._uses_page_model(path),
                 suffix=path.suffix.lower(),
                 ocr_engine=self.ocr_engine,
                 ocr_dpi=self.ocr_dpi,
                 ocr_languages=self.ocr_languages,
                 table_mode=self.table_mode,
                 table_model=self.table_model,
+                page_model=self.page_model,
+                page_detail=self.page_detail,
+                page_content=self.page_content,
                 detect_marks=self.detect_marks,
             )
         return key
@@ -406,7 +486,7 @@ class Converter:
                         pages=pages,
                         paged=paged,
                         notes=notes,
-                        force_ocr=self.force_ocr,
+                        force_ocr=self.force_ocr and not self._uses_page_model(path),
                     )
             except (OSError, ValueError, TypeError) as exc:
                 logger.warning("could not prepare document view for %s: %s", path, exc)
@@ -432,6 +512,9 @@ class Converter:
                     ocr_languages=self.ocr_languages,
                     table_mode=self.table_mode,
                     table_model=self.table_model,
+                    page_model=self.page_model,
+                    page_detail=self.page_detail,
+                    page_content=self.page_content,
                     detect_marks=self.detect_marks,
                 ),
             )
@@ -468,7 +551,8 @@ class Converter:
             return pages, False, [note]
 
         if (
-            suffix in _OCR_SUFFIXES
+            self.page_model == "standard"
+            and suffix in PAGE_MODEL_SUFFIXES
             and not self.force_ocr
             and (self._body_empty or not _has_content(pages))
         ):
@@ -488,7 +572,13 @@ class Converter:
         self, path: Path, *, force_ocr: bool | None = None
     ) -> tuple[list[str], bool]:
         logger.info("docling: converting %s", path.name)
-        conversion = self._document_converter(force_ocr).convert(path)
+        whole_page = self._uses_page_model(path)
+        converter = (
+            self._page_converter()
+            if whole_page
+            else self._document_converter(force_ocr)
+        )
+        conversion = converter.convert(path)
         if (
             getattr(getattr(conversion, "status", None), "value", None)
             == "partial_success"
@@ -499,33 +589,46 @@ class Converter:
                 + (details or "Retry the conversion or inspect the original.")
             )
         document = conversion.document
-        if self.table_mode == "ruled":
-            tables = restore_ruled_tables(conversion, path)
-            if tables:
-                logger.info("restored %d ruled tables from %s", tables, path.name)
-        # Restore first: tags in cell text would hide cells from its coverage check.
-        restored = restore_recognized_text(conversion)
-        if restored:
-            logger.info("retained %d omitted text cells from %s", restored, path.name)
-        if self.detect_marks:
-            marked = mark_cancellations(conversion, path)
-            if marked:
-                logger.info("tagged %d marked elements in %s", marked, path.name)
+        if not whole_page:
+            if self.table_mode == "ruled":
+                tables = restore_ruled_tables(conversion, path)
+                if tables:
+                    logger.info("restored %d ruled tables from %s", tables, path.name)
+            # Restore first: tags in cell text would hide cells from its coverage check.
+            restored = restore_recognized_text(conversion)
+            if restored:
+                logger.info(
+                    "retained %d omitted text cells from %s", restored, path.name
+                )
+            if self.detect_marks:
+                marked = mark_cancellations(conversion, path)
+                if marked:
+                    logger.info("tagged %d marked elements in %s", marked, path.name)
         self._converted_document = document
         # A digital running footer alone must not prevent the OCR fallback.
-        self._body_empty = not _has_content(
+        self._body_empty = not whole_page and not _has_content(
             [document.export_to_markdown(traverse_pictures=True)]
         )
         # Plain characters for the model: no &amp; entities or \\_ escapes.
+        markdown_options = dict(
+            escape_html=False,
+            escape_underscores=False,
+            traverse_pictures=True,
+            included_content_layers=extraction_layers(),
+        )
         markdown = compact_tables(
             document.export_to_markdown(
-                page_break_placeholder=_PAGE_BREAK,
-                escape_html=False,
-                escape_underscores=False,
-                traverse_pictures=True,
-                included_content_layers=extraction_layers(),
+                page_break_placeholder=_PAGE_BREAK, **markdown_options
             )
         )
         paged = bool(document.pages)
         pages = markdown.split(_PAGE_BREAK) if paged else [markdown]
+        if whole_page and paged and len(pages) != len(document.pages):
+            # A tables-only run can have empty pages between the matches.
+            pages = [
+                compact_tables(
+                    document.export_to_markdown(page_no=number, **markdown_options)
+                )
+                for number in sorted(document.pages)
+            ]
         return pages, paged

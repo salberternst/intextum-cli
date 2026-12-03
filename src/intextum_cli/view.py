@@ -196,6 +196,9 @@ class Library:
                 ocr_languages=settings.get("ocr_languages", []),
                 table_mode=settings.get("table_mode", "ruled"),
                 table_model=settings.get("table_model", DEFAULT_TABLE_MODEL),
+                page_model=settings.get("page_model", "standard"),
+                page_detail=settings.get("page_detail", "auto"),
+                page_content=settings.get("page_content", "full"),
                 detect_marks=settings.get("detect_marks", False),
             )
             key = converter.build_document(path)

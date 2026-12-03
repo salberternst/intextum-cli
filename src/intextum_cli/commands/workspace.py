@@ -107,6 +107,9 @@ def cmd_convert(args: argparse.Namespace) -> int:
             ocr_languages=args.ocr_languages,
             table_mode=args.table_mode,
             table_model=args.table_model,
+            page_model=args.page_model,
+            page_detail=args.page_detail,
+            page_content=args.page_content,
             detect_marks=args.detect_marks,
             document_timeout=args.document_timeout,
         )

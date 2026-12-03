@@ -19,6 +19,21 @@ OcrEngine = Literal["auto", "tesseract", "ocrmac", "rapidocr", "easyocr"]
 OcrDpi = Literal[216, 300, 400]
 TableMode = Literal["ruled", "docling", "predicted"]
 TableModel = Literal["tableformer", "tableformer-v2", "granite-vision-4.1-4b"]
+PageModel = Literal[
+    "standard",
+    "granite_docling",
+    "granite_docling_v2_500m",
+    "granite_docling_v2_2b",
+]
+PAGE_MODELS = get_args(PageModel)
+V2_PAGE_MODELS = ("granite_docling_v2_500m", "granite_docling_v2_2b")
+PageDetail = Literal["auto", "coarse", "fine"]
+PageContent = Literal["full", "table", "ocr", "formula"]
+PAGE_DETAILS = get_args(PageDetail)
+PAGE_CONTENTS = get_args(PageContent)
+PAGE_MODEL_SUFFIXES = frozenset(
+    {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
+)
 OCR_ENGINES = get_args(OcrEngine)
 OCR_DPI_VALUES = get_args(OcrDpi)
 DEFAULT_OCR_DPI: OcrDpi = 216
@@ -78,6 +93,9 @@ class RecognitionSettings(BaseModel):
     ocr_languages: list[str] = Field(default_factory=list)
     table_mode: TableMode = "ruled"
     table_model: TableModel = DEFAULT_TABLE_MODEL
+    page_model: PageModel = "standard"
+    page_detail: PageDetail = "auto"
+    page_content: PageContent = "full"
     detect_marks: bool = False
     document_timeout: float = Field(
         default=DEFAULT_DOCUMENT_TIMEOUT, gt=0, allow_inf_nan=False
@@ -103,6 +121,9 @@ def load_recognition_settings(
     ocr_languages: list[str] | None = None,
     table_mode: str | None = None,
     table_model: str | None = None,
+    page_model: str | None = None,
+    page_detail: str | None = None,
+    page_content: str | None = None,
     detect_marks: bool | None = None,
     document_timeout: float | None = None,
 ) -> RecognitionSettings:
@@ -125,6 +146,21 @@ def load_recognition_settings(
     if model not in TABLE_MODELS:
         raise ConfigError(
             f"INTEXTUM_TABLE_MODEL must be one of {', '.join(TABLE_MODELS)}: {model}"
+        )
+    page = value("INTEXTUM_PAGE_MODEL", page_model) or "standard"
+    if page not in PAGE_MODELS:
+        raise ConfigError(
+            f"INTEXTUM_PAGE_MODEL must be one of {', '.join(PAGE_MODELS)}: {page}"
+        )
+    detail = value("INTEXTUM_PAGE_DETAIL", page_detail) or "auto"
+    if detail not in PAGE_DETAILS:
+        raise ConfigError(
+            f"INTEXTUM_PAGE_DETAIL must be one of {PAGE_DETAILS}: {detail}"
+        )
+    content = value("INTEXTUM_PAGE_CONTENT", page_content) or "full"
+    if content not in PAGE_CONTENTS:
+        raise ConfigError(
+            f"INTEXTUM_PAGE_CONTENT must be one of {PAGE_CONTENTS}: {content}"
         )
     if ocr_languages:
         languages = list(ocr_languages)
@@ -161,6 +197,9 @@ def load_recognition_settings(
         ocr_languages=languages,
         table_mode=mode,
         table_model=model,
+        page_model=page,
+        page_detail=detail,
+        page_content=content,
         detect_marks=_SWITCHES[switch],
         document_timeout=timeout,
     )

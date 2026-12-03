@@ -786,7 +786,8 @@ def test_reextract_many_progress_does_not_count_verification(workspace, monkeypa
     assert seen == [1, 2]
 
 
-def test_viewer_reextracts_current_list_skipping_reviewed(workspace):
+@pytest.mark.parametrize("whole_page", [True, False])
+def test_viewer_reextracts_current_list_skipping_reviewed(workspace, whole_page):
     pytest.importorskip("nicegui")
     from nicegui import ui
     from nicegui.testing import user_simulation
@@ -823,6 +824,13 @@ def test_viewer_reextracts_current_list_skipping_reviewed(workspace):
             user.find("IBM Granite Vision 4.1 4B").click()
             await user.should_see("Choose docling to keep Granite")
             user.find("OCR every page").click()
+            if whole_page:
+                user.find("Page model (PDF and images)").click()
+                user.find("Granite Docling V2 500M").click()
+                user.find("Page content").click()
+                user.find("Tables").click()
+                user.find("Page detail").click()
+                user.find("Fine").click()
             with user:
                 start = {
                     el
@@ -843,11 +851,22 @@ def test_viewer_reextracts_current_list_skipping_reviewed(workspace):
     finally:
         with nicegui_reset_globals():
             pass
-    assert calls == [
-        (["bundle"], {"force_ocr": True, "table_model": "granite-vision-4.1-4b"})
-    ]
+    expected = (
+        {
+            "page_model": "granite_docling_v2_500m",
+            "page_detail": "fine",
+            "page_content": "table",
+        }
+        if whole_page
+        else {"force_ocr": True, "table_model": "granite-vision-4.1-4b"}
+    )
+    assert calls == [(["bundle"], expected)]
     source = lib.store.results.source("bundle", "main.txt")
     settings = lib.store.cache.conversion(source["conversion_key"]).settings
-    assert settings["ocr"] == "force"
-    assert settings["table_model"] == "granite-vision-4.1-4b"
+    if whole_page:
+        # A plain-text attachment keeps its original conversion.
+        assert settings["ocr"] == "auto" and "page_model" not in settings
+    else:
+        assert settings["ocr"] == "force"
+        assert settings["table_model"] == "granite-vision-4.1-4b"
     assert lib.result("other")["review"]["state"] == "reviewed"
