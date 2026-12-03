@@ -11,7 +11,13 @@ from collections.abc import Callable
 from typing import Any
 
 from .llm_endpoints import is_ollama
-from .llm_types import CallProgress, CallStats, JsonReply, LlmError
+from .llm_types import (
+    DEFAULT_MAX_OUTPUT_TOKENS,
+    CallProgress,
+    CallStats,
+    JsonReply,
+    LlmError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +77,7 @@ class OpenAiJsonLlm:
         base_url: str,
         model: str,
         api_key: str | None = None,
-        max_output_tokens: int = 4096,
+        max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
         timeout: float = 900.0,
         client: Any = None,
         context_length: int | None = None,

@@ -248,7 +248,7 @@ def test_ocr_and_token_settings_reprocess_groups(tmp_path, fake_llm):
     assert run_once(inbox, out, llm, force_ocr=True)[0].unchanged == 0
     assert run_once(inbox, out, llm, force_ocr=True)[0].unchanged == 3
     assert (
-        run_once(inbox, out, llm, force_ocr=True, max_output_tokens=8192)[0].unchanged
+        run_once(inbox, out, llm, force_ocr=True, max_output_tokens=4096)[0].unchanged
         == 0
     )
 

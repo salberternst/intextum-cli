@@ -8,6 +8,7 @@ from pathlib import Path
 from .config import DEFAULT_DOCUMENT_TIMEOUT, DEFAULT_OCR_DPI, DEFAULT_TABLE_MODEL
 from .dedupe import Duplicate
 from .groups import Group, scope_resolver
+from .llm_types import DEFAULT_MAX_OUTPUT_TOKENS
 from .schema import DocumentClass
 
 
@@ -27,7 +28,7 @@ class Options:
     table_mode: str = "ruled"
     detect_marks: bool = False
     document_timeout: float = DEFAULT_DOCUMENT_TIMEOUT
-    max_output_tokens: int = 4096
+    max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS
     thinking: bool = False
     context_length: int | None = None
     keep_duplicates: bool = False

@@ -44,6 +44,9 @@ Each top-level subfolder is one group; each loose file is its own group. Use
 `groups.yaml` for explicit groups. Store model and recognition settings in a
 folder-specific `.env` file; start with [.env.example](.env.example).
 
+Extraction requests up to 8192 output tokens per model call by default. Adjust
+the initial reply budget with `--max-output-tokens`.
+
 The `ui` extra enables browser review at <http://127.0.0.1:8765>. Install with
 `python -m pip install -e .` for CLI-only use. Recognition can download models on
 first use; legacy Office formats require LibreOffice.

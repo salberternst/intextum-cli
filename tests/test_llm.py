@@ -3,8 +3,10 @@ from types import SimpleNamespace
 import pytest
 
 from intextum_cli import llm as llm_module
+from intextum_cli.cli_parser import build_parser
 from intextum_cli.llm import OpenAiJsonLlm, parse_json_object
-from intextum_cli.llm_types import LlmError
+from intextum_cli.llm_types import LlmError, generation_settings
+from intextum_cli.processing import Options
 
 
 def chunk(content=None, finish_reason=None, reasoning=None):
@@ -32,6 +34,17 @@ def make_llm(behaviours):
     client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
     llm = OpenAiJsonLlm(base_url="x", model="m", max_output_tokens=100, client=client)
     return llm, completions
+
+
+def test_default_output_budget_reaches_request_and_cache_keys():
+    completions = FakeCompletions([[chunk("{}", finish_reason="stop")]])
+    client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    llm = OpenAiJsonLlm(base_url="x", model="m", client=client)
+    llm.complete_json(system="s", user="u", name="example", schema={})
+    args = build_parser().parse_args(["extract", "input", "-s", "schemas"])
+    assert args.max_output_tokens == completions.requests[0]["max_tokens"] == 8192
+    for settings in (Options(classes=[], model="m"), llm, SimpleNamespace()):
+        assert generation_settings(settings)["max_output_tokens"] == 8192
 
 
 def test_parse_json_object_tolerates_wrappers():

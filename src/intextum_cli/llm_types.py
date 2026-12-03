@@ -7,6 +7,7 @@ from typing import Any, Protocol
 
 # Rough token estimate when the server reports no usage (German text, JSON).
 CHARS_PER_TOKEN = 3.5
+DEFAULT_MAX_OUTPUT_TOKENS = 8192
 
 
 class LlmError(RuntimeError):
@@ -95,5 +96,7 @@ def generation_settings(settings: object) -> dict[str, Any]:
     return {
         "thinking": getattr(settings, "thinking", False),
         "context_length": getattr(settings, "context_length", None),
-        "max_output_tokens": getattr(settings, "max_output_tokens", 4096),
+        "max_output_tokens": getattr(
+            settings, "max_output_tokens", DEFAULT_MAX_OUTPUT_TOKENS
+        ),
     }

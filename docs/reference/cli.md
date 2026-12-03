@@ -64,7 +64,7 @@ These options apply to `extract`. Settings precedence is
 | `--base-url URL` | OpenAI-compatible endpoint; `OPENAI_BASE_URL`; default: `http://localhost:11434/v1`. |
 | `--model NAME` | Model name; `INTEXTUM_MODEL`; required when a model call is needed. |
 | `--api-key KEY` | API key if needed; `OPENAI_API_KEY`. |
-| `--max-output-tokens N` | Initial output token budget per call; default: `4096`. Cut-off replies are retried with a larger budget. |
+| `--max-output-tokens N` | Initial reply budget per model call, 8192 tokens by default. When the context window is known, the budget is capped at the remaining space. Cut-off replies are retried when space permits. |
 | `--context-length N` | Model context window in tokens for statistics and warnings. By default, discover it from the endpoint where supported. |
 | `--thinking` | Enable reasoning through `chat_template_kwargs.enable_thinking`; off by default. Thinking uses output tokens and takes more time. |
 | `-q`, `--quiet` | Suppress per-call statistics and progress; final totals are still printed. |

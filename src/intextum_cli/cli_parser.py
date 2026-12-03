@@ -15,6 +15,7 @@ from .config import (
     TABLE_MODELS,
     TABLE_MODES,
 )
+from .llm_types import DEFAULT_MAX_OUTPUT_TOKENS
 
 
 def _add_ocr_args(parser: argparse.ArgumentParser) -> None:
@@ -105,7 +106,12 @@ def _add_llm_args(parser: argparse.ArgumentParser) -> None:
         "--api-key",
         help="API key if needed (OPENAI_API_KEY in environment or .env)",
     )
-    group.add_argument("--max-output-tokens", type=int, default=4096)
+    group.add_argument(
+        "--max-output-tokens",
+        type=int,
+        default=DEFAULT_MAX_OUTPUT_TOKENS,
+        help="initial reply token budget per model call (default: %(default)s)",
+    )
     group.add_argument(
         "--thinking",
         action="store_true",

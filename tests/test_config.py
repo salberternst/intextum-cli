@@ -309,7 +309,7 @@ def test_extract_passes_project_settings_to_client_and_pipeline(
         str(schemas),
         "--thinking",
         "--max-output-tokens",
-        "8192",
+        "6144",
         "--ocr-engine",
         "tesseract",
         "--ocr-dpi",
@@ -355,7 +355,7 @@ def test_extract_passes_project_settings_to_client_and_pipeline(
     assert captured["options"].page_detail == captured["page_detail"] == "fine"
     assert captured["options"].page_content == captured["page_content"] == "table"
     assert (
-        captured["options"].max_output_tokens == captured["max_output_tokens"] == 8192
+        captured["options"].max_output_tokens == captured["max_output_tokens"] == 6144
     )
     assert (
         captured["options"].context_length
