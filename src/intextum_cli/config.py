@@ -6,16 +6,19 @@ import math
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, get_args
 
 from dotenv import dotenv_values
+from pydantic import BaseModel, ConfigDict, Field
 
 if TYPE_CHECKING:
     from .verification import VerifierSettings
 
 DEFAULT_BASE_URL = "http://localhost:11434/v1"
-OCR_ENGINES = ("auto", "tesseract", "ocrmac")
-TABLE_MODES = ("ruled", "docling", "predicted")
+OcrEngine = Literal["auto", "tesseract", "ocrmac"]
+TableMode = Literal["ruled", "docling", "predicted"]
+OCR_ENGINES = get_args(OcrEngine)
+TABLE_MODES = get_args(TableMode)
 DEFAULT_DOCUMENT_TIMEOUT = 180.0
 _SWITCHES = {
     **dict.fromkeys(("1", "true", "yes", "on"), True),
@@ -60,19 +63,24 @@ def load_llm_settings(
     )
 
 
-@dataclass(frozen=True)
-class RecognitionSettings:
-    ocr_engine: str
-    ocr_languages: list[str]
-    table_mode: str
+class RecognitionSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    force_ocr: bool = False
+    ocr_engine: OcrEngine = "auto"
+    ocr_languages: list[str] = Field(default_factory=list)
+    table_mode: TableMode = "ruled"
     detect_marks: bool = False
-    document_timeout: float = DEFAULT_DOCUMENT_TIMEOUT
+    document_timeout: float = Field(
+        default=DEFAULT_DOCUMENT_TIMEOUT, gt=0, allow_inf_nan=False
+    )
 
 
 def load_recognition_settings(
     input_dir: Path,
     *,
     env_file: Path | None = None,
+    force_ocr: bool = False,
     ocr_engine: str | None = None,
     ocr_languages: list[str] | None = None,
     table_mode: str | None = None,
@@ -119,6 +127,7 @@ def load_recognition_settings(
             f"INTEXTUM_DOCUMENT_TIMEOUT must be a positive number: {raw_timeout}"
         )
     return RecognitionSettings(
+        force_ocr=force_ocr,
         ocr_engine=engine,
         ocr_languages=languages,
         table_mode=mode,

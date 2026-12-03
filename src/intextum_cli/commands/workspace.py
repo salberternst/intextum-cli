@@ -101,6 +101,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
         recognition = load_recognition_settings(
             args.file.resolve().parent,
             env_file=args.env_file,
+            force_ocr=args.force_ocr,
             ocr_engine=args.ocr_engine,
             ocr_languages=args.ocr_languages,
             table_mode=args.table_mode,
@@ -109,14 +110,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
         )
     except ConfigError as exc:
         raise CommandError(str(exc)) from exc
-    converted = Converter(
-        force_ocr=args.force_ocr,
-        ocr_engine=recognition.ocr_engine,
-        ocr_languages=recognition.ocr_languages,
-        table_mode=recognition.table_mode,
-        detect_marks=recognition.detect_marks,
-        document_timeout=recognition.document_timeout,
-    ).convert(args.file)
+    converted = Converter(**recognition.model_dump()).convert(args.file)
     if converted.error:
         raise CommandError(converted.error)
     for number, page in enumerate(converted.pages, start=1):

@@ -41,8 +41,9 @@ codes follow the selected engine. Without these options, Docling chooses its OCR
 engine and default languages.
 
 Engine, language, table mode, and mark-detection changes invalidate conversion
-and extraction caches. Viewer re-extraction and document-view rebuilds retain
-these settings.
+and extraction caches. The viewer lets you change recognition settings for a
+single [re-extraction](review.md#re-extraction-settings). Rebuilding a document
+view uses the OCR and table settings of its cached conversion.
 
 ## Table modes
 

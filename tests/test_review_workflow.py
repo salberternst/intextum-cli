@@ -4,11 +4,13 @@ import json
 import pytest
 
 from intextum_cli.classify import LlmClassifier
+from intextum_cli.config import RecognitionSettings
 from intextum_cli.convert import Converter
 from intextum_cli.exports import export_workspace
 from intextum_cli.groups import Group
 from intextum_cli.pipeline import run
 from intextum_cli.processing import Options
+from intextum_cli.reextraction import recorded_recognition
 from intextum_cli.review import document_rows, filtered_groups
 from intextum_cli.review_state import ReviewConflict
 from intextum_cli.schema import DocumentClass
@@ -332,6 +334,77 @@ def test_reextraction_retains_recorded_ocr_settings(workspace, monkeypatch):
     )
 
 
+def test_recognition_overrides_apply_only_to_the_requested_run(workspace, monkeypatch):
+    lib, _, extract = workspace
+    extract(
+        ocr_engine="tesseract",
+        ocr_languages=["eng"],
+        force_ocr=True,
+        detect_marks=True,
+        document_timeout=300,
+    )
+    original_plan = lib.store.metadata()["extraction_plan"]
+    original = lib.result("bundle")
+    other = lib.result("other")
+    timeouts = []
+    convert = Converter.convert
+
+    def capture(self, *args, **kwargs):
+        timeouts.append(self.document_timeout)
+        return convert(self, *args, **kwargs)
+
+    monkeypatch.setattr(Converter, "convert", capture)
+    recognition = RecognitionSettings(
+        table_mode="predicted",
+        ocr_languages=[],
+        force_ocr=False,
+        detect_marks=False,
+        document_timeout=75.5,
+    )
+    updated = lib.reextract(
+        "bundle", original["review"]["revision"], recognition=recognition
+    )
+    assert set(timeouts) == {75.5}
+    assert updated["fingerprint"] != original["fingerprint"]
+    source = lib.store.results.source("bundle", "main.txt")
+    record = lib.store.cache.conversion(source["conversion_key"])
+    assert source["view_key"] == source["conversion_key"]
+    assert record.settings["table_mode"] == "predicted"
+    assert record.settings["ocr_engine"] == "tesseract"
+    assert record.settings["ocr_languages"] == []
+    assert record.settings["ocr"] == "auto"
+    assert record.settings["detect_marks"] is False
+    assert lib.result("other") == other
+    assert lib.store.metadata()["extraction_plan"] == original_plan
+    timeouts.clear()
+    restored = lib.reextract("bundle", updated["review"]["revision"])
+    assert restored["fingerprint"] == original["fingerprint"]
+    assert set(timeouts) == {300}
+
+
+def test_legacy_plan_uses_defaults_for_missing_recognition_options(workspace):
+    lib, _, _ = workspace
+    plan = json.loads(lib.store.metadata()["extraction_plan"])
+    for key in RecognitionSettings.model_fields:
+        plan["options"].pop(key)
+    plan["options"]["force_ocr"] = True
+    with lib.store.connection() as db:
+        db.execute(
+            "UPDATE metadata SET value=? WHERE key='extraction_plan'",
+            (json.dumps(plan),),
+        )
+    assert recorded_recognition(lib) == RecognitionSettings(force_ocr=True)
+    updated = lib.reextract(
+        "bundle",
+        lib.result("bundle")["review"]["revision"],
+        recognition=RecognitionSettings(table_mode="docling"),
+    )
+    assert updated["status"] == "completed"
+    source = lib.store.results.source("bundle", "main.txt")
+    settings = lib.store.cache.conversion(source["conversion_key"]).settings
+    assert settings["table_mode"] == "docling" and settings["ocr"] == "force"
+
+
 def test_export_replaces_previous_class_csv_after_reclassification(workspace, tmp_path):
     lib, _, _ = workspace
     destination = tmp_path / "exports"
@@ -385,6 +458,31 @@ def test_review_and_reextraction_api_validate_changes(workspace):
                 "/api/reextract/missing", json={"revision": revision}
             ).status_code
             == 404
+        )
+        revision = response.json()["review"]["revision"]
+        for invalid in (
+            {"table_mode": "guess"},
+            {"ocr_engine": "unknown"},
+            {"ocr_languages": "eng"},
+            {"document_timeout": 0},
+            {"model": "another-model"},
+        ):
+            assert (
+                client.post(
+                    "/api/reextract/bundle",
+                    json={"revision": revision, "recognition": invalid},
+                ).status_code
+                == 422
+            )
+        response = client.post(
+            "/api/reextract/bundle",
+            json={"revision": revision, "recognition": {"table_mode": "predicted"}},
+        )
+        assert response.status_code == 200
+        source = lib.store.results.source("bundle", "main.txt")
+        assert (
+            lib.store.cache.conversion(source["conversion_key"]).settings["table_mode"]
+            == "predicted"
         )
         revision = response.json()["review"]["revision"]
         response = client.post(
@@ -442,6 +540,62 @@ def test_viewer_class_extraction_and_review_controls(workspace):
     finally:
         with nicegui_reset_globals():
             pass
+
+
+def test_group_recognition_dialog_prefills_settings_and_runs_on_submit(workspace):
+    pytest.importorskip("nicegui")
+    from nicegui import ui
+    from nicegui.testing import user_simulation
+    from nicegui.testing.general import nicegui_reset_globals
+
+    from intextum_cli.review_ui import ReviewWorkspace
+
+    lib, llm, extract = workspace
+    extract(table_mode="docling", ocr_engine="tesseract", ocr_languages=["eng"])
+    before = len(llm.calls)
+    original = lib.result("bundle")
+
+    async def scenario():
+        async def page():
+            await ReviewWorkspace(lib).build()
+
+        async with user_simulation(page) as user:
+            await user.open("/")
+            user.find(marker="result-menu").click()
+            user.find(marker="reextract").click()
+            await user.should_see("Re-extract bundle")
+            assert next(iter(user.find("Table mode").elements)).value == "docling"
+            assert next(iter(user.find("OCR engine").elements)).value == "tesseract"
+            assert next(iter(user.find("OCR languages").elements)).value == "eng"
+            user.find("OCR every page").click()
+            user.find("Cancel").click()
+            assert len(llm.calls) == before
+            user.find(marker="result-menu").click()
+            user.find(marker="reextract").click()
+            user.find("Table mode").click()
+            user.find("predicted").click()
+            user.find("OCR engine").click()
+            user.find("auto").click()
+            user.find("OCR languages").clear().type("deu, eng")
+            user.find("Document timeout (seconds)").clear()
+            user.find(kind=ui.button, content="Re-extract").click()
+            await user.should_see("Re-extract bundle")
+            assert lib.result("bundle") == original
+            user.find("Document timeout (seconds)").type("90")
+            user.find(kind=ui.button, content="Re-extract").click()
+            await user.should_see("Group re-extracted.", retries=30)
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        with nicegui_reset_globals():
+            pass
+    source = lib.store.results.source("bundle", "main.txt")
+    settings = lib.store.cache.conversion(source["conversion_key"]).settings
+    assert settings["table_mode"] == "predicted"
+    assert settings["ocr_engine"] == "auto"
+    assert settings["ocr_languages"] == ["deu", "eng"]
+    assert settings["ocr"] == "auto"
 
 
 def test_review_queue_advances_to_next_document_and_keeps_note(workspace):
@@ -607,9 +761,9 @@ def test_viewer_reextracts_current_list_skipping_reviewed(workspace):
     calls = []
     original = lib.reextract_many
 
-    def record(slugs, progress=None):
-        calls.append(list(slugs))
-        return original(slugs, progress)
+    def record(slugs, progress=None, *, recognition=None):
+        calls.append((list(slugs), recognition.model_dump(exclude_unset=True)))
+        return original(slugs, progress, recognition=recognition)
 
     lib.reextract_many = record
 
@@ -625,6 +779,8 @@ def test_viewer_reextracts_current_list_skipping_reviewed(workspace):
             user.find("Skip reviewed results").click()
             await user.should_see("2 result(s) from 3 listed document(s).")
             user.find("Skip reviewed results").click()
+            user.find("Recognition settings").click()
+            user.find("OCR every page").click()
             with user:
                 start = {
                     el
@@ -645,5 +801,9 @@ def test_viewer_reextracts_current_list_skipping_reviewed(workspace):
     finally:
         with nicegui_reset_globals():
             pass
-    assert calls == [["bundle"]]
+    assert calls == [(["bundle"], {"force_ocr": True})]
+    source = lib.store.results.source("bundle", "main.txt")
+    assert (
+        lib.store.cache.conversion(source["conversion_key"]).settings["ocr"] == "force"
+    )
     assert lib.result("other")["review"]["state"] == "reviewed"

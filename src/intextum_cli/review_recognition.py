@@ -1,0 +1,65 @@
+"""Recognition controls shared by group and list re-extraction dialogs."""
+
+from __future__ import annotations
+
+import math
+
+from nicegui import ui
+
+from .config import OCR_ENGINES, TABLE_MODES, RecognitionSettings
+from .reextraction import recorded_recognition
+from .view import Library
+
+
+class RecognitionForm:
+    def __init__(self, library: Library):
+        self.recorded = recorded_recognition(library)
+        ui.label(
+            "The last CLI run supplies the defaults. Changes apply to this run only."
+        ).classes("text-sm muted")
+        with ui.grid(columns=2).classes("w-full gap-3"):
+            self.tables = ui.select(
+                list(TABLE_MODES), label="Table mode", value=self.recorded.table_mode
+            ).props("outlined dense")
+            self.engine = ui.select(
+                list(OCR_ENGINES), label="OCR engine", value=self.recorded.ocr_engine
+            ).props("outlined dense")
+            self.languages = ui.input(
+                "OCR languages",
+                value=", ".join(self.recorded.ocr_languages),
+                placeholder="Engine defaults",
+            ).props('outlined dense hint="Comma-separated language codes"')
+            self.timeout = ui.number(
+                "Document timeout (seconds)",
+                value=self.recorded.document_timeout,
+                validation={
+                    "Enter a positive timeout": lambda v: (
+                        v is not None and math.isfinite(v) and v > 0
+                    )
+                },
+            ).props("outlined dense")
+        self.force = ui.checkbox("OCR every page", value=self.recorded.force_ocr)
+        self.marks = ui.checkbox(
+            "Detect drawn marks in ruled forms", value=self.recorded.detect_marks
+        )
+
+    def read(self) -> RecognitionSettings | None:
+        if not self.timeout.validate():
+            return None
+        values = {
+            "table_mode": self.tables.value,
+            "ocr_engine": self.engine.value,
+            "ocr_languages": [
+                code.strip() for code in self.languages.value.split(",") if code.strip()
+            ],
+            "document_timeout": self.timeout.value,
+            "force_ocr": self.force.value,
+            "detect_marks": self.marks.value,
+        }
+        return RecognitionSettings.model_validate(
+            {
+                key: value
+                for key, value in values.items()
+                if value != getattr(self.recorded, key)
+            }
+        )

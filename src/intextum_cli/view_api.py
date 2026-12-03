@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, Field
 
+from .config import RecognitionSettings
 from .document_render import render_document
 from .review_state import ReviewConflict
 from .store import StorageError
@@ -41,6 +42,7 @@ class ReviewRequest(BaseModel):
 
 class ExtractRequest(BaseModel):
     revision: str = Field(min_length=1)
+    recognition: RecognitionSettings | None = None
 
 
 def create_api(library: Library) -> FastAPI:
@@ -208,7 +210,9 @@ def create_api(library: Library) -> FastAPI:
     @app.post("/api/reextract/{slug}")
     def reextract(slug: str, payload: ExtractRequest):
         try:
-            return library.reextract(slug, payload.revision)
+            return library.reextract(
+                slug, payload.revision, recognition=payload.recognition
+            )
         except KeyError as exc:
             raise HTTPException(404, "Group not found") from exc
         except ReviewConflict as exc:

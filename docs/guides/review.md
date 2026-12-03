@@ -32,7 +32,7 @@ the rendered document text, which runs in a sandboxed frame; click outside it fi
 
 The fields panel starts with the result's review items and processing warnings
 and ends with **Mark reviewed** (or **Reopen review**). Less frequent actions are
-in the header's **⋮** menu: **Change class…**, **Re-extract group**, **Review
+in the header's **⋮** menu: **Change class…**, **Re-extract group…**, **Review
 history…**, and **Download result JSON**. In the document toolbar, the open
 button (↗) opens the original in its default application; the download button
 saves a copy.
@@ -131,9 +131,10 @@ the review decision. Stale browser decisions are rejected with a refresh message
 
 For unclassified or wrongly classified documents, choose **Change class…**, select
 the correct class, and **Save class**. Then click **Re-extract** in the notice
-above the fields to replace them using that schema. This processes the selected
-extraction group; documents marked "shared" share the class, fields, and review
-decision.
+above the fields to replace them using that schema and the recorded recognition
+settings. To adjust recognition as well, use **Re-extract group…** in the header.
+Both actions process the selected group. Documents marked "shared" use the same
+class, fields, and review decision.
 
 Other groups' results remain unchanged. Duplicate detection and external fields
 use the recorded input scope. Re-extraction needs the original files in that
@@ -145,7 +146,8 @@ opening documents and refreshing the viewer only read stored data.
 To re-extract many results at once, narrow the list with search and the filter,
 then choose **Re-extract this list…** in the **⋮** menu next to the filter. The
 dialog shows how many results that covers and skips reviewed results unless you
-clear **Skip reviewed results**. All selected groups run in one pass with a
+clear **Skip reviewed results**. Expand **Recognition settings** to change how
+documents are converted for this batch. All selected groups run in one pass with a
 progress counter, honoring any viewer class choice; re-extraction reopens their
 review. The counter counts extraction groups; verification runs afterward when
 configured.
@@ -161,10 +163,19 @@ including when switching back to an earlier class.
 
 ## Re-extraction settings
 
-**Re-extract group** uses the processing scope and settings recorded by the last
-full `intextum extract` run. The viewer uses the embedded schemas (or
-`view --schemas`) and recorded extraction options;
-current environment/nearest `.env` model and endpoint settings take precedence.
+Choose **⋮ → Re-extract group…** and adjust the table mode, OCR engine, OCR
+languages, full-page OCR, drawn-mark detection, or document timeout. Enter
+language codes for the selected engine, separated by commas. Clear the language
+field to use the engine's defaults. Click **Re-extract** to run with those
+settings. See [Document conversion](conversion.md) for table modes and engine
+requirements.
+
+Each dialog starts with the settings from the last full `intextum extract` run.
+Changes apply to the selected group or batch for this run only.
+
+The viewer uses the recorded input scope and the embedded schemas (or
+`view --schemas`). Current environment or nearest `.env` model and endpoint
+settings take precedence over their recorded values.
 API keys are read from configuration and never stored in the workspace.
 
 See the [view command](../reference/cli.md#view) for server options and the

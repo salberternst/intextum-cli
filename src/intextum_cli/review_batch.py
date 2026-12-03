@@ -6,8 +6,10 @@ from collections.abc import Awaitable, Callable
 
 from nicegui import run, ui
 
+from .config import RecognitionSettings
 from .reextraction import availability
 from .review_actions import ReviewActions
+from .review_recognition import RecognitionForm
 from .view import Library
 
 
@@ -45,6 +47,9 @@ class BatchExtraction:
             skip = ui.checkbox("Skip reviewed results", value=True)
             if reason:
                 ui.label(reason).classes("field-issue")
+            else:
+                with ui.expansion("Recognition settings").classes("w-full"):
+                    form = RecognitionForm(self.library)
 
             def selection():
                 return [s for s in slugs if not (skip.value and s in reviewed)]
@@ -57,8 +62,13 @@ class BatchExtraction:
                 start.set_enabled(bool(count) and not reason and not self.actions.busy)
 
             async def begin():
+                if reason or self.actions.busy:
+                    return
+                recognition = form.read()
+                if recognition is None:
+                    return
                 dialog.close()
-                await self.run(selection())
+                await self.run(selection(), recognition)
 
             with ui.row().classes("w-full justify-end"):
                 ui.button("Cancel", on_click=dialog.close).props("flat no-caps")
@@ -67,12 +77,12 @@ class BatchExtraction:
             describe()
         dialog.open()
 
-    async def run(self, slugs: list[str]) -> None:
+    async def run(self, slugs: list[str], recognition: RecognitionSettings) -> None:
         # The confirming dialog may be cleared meanwhile; report from the page.
         with self.client.content:
-            await self._run(slugs)
+            await self._run(slugs, recognition)
 
-    async def _run(self, slugs: list[str]) -> None:
+    async def _run(self, slugs: list[str], recognition: RecognitionSettings) -> None:
         self.actions.busy = True
         self.on_started()
         done = 0
@@ -93,7 +103,9 @@ class BatchExtraction:
 
         timer = ui.timer(0.5, show_progress)
         try:
-            results = await run.io_bound(self.library.reextract_many, slugs, progress)
+            results = await run.io_bound(
+                self.library.reextract_many, slugs, progress, recognition=recognition
+            )
         except Exception as exc:  # model, network, and conversion errors
             ui.notify(str(exc), type="negative")
         else:

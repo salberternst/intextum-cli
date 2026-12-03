@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .config import RecognitionSettings
 from .convert import Converter, file_digest
 from .document_cache import DocumentStore
 from .document_model import resolve_evidence
@@ -72,15 +73,27 @@ class Library:
             classes=self.classes,
         )
 
-    def reextract(self, slug: str, revision: str) -> dict:
+    def reextract(
+        self,
+        slug: str,
+        revision: str,
+        *,
+        recognition: RecognitionSettings | None = None,
+    ) -> dict:
         from .reextraction import reextract
 
-        return reextract(self, slug, revision)
+        return reextract(self, slug, revision, recognition=recognition)
 
-    def reextract_many(self, slugs: list[str], progress=None) -> list[dict]:
+    def reextract_many(
+        self,
+        slugs: list[str],
+        progress=None,
+        *,
+        recognition: RecognitionSettings | None = None,
+    ) -> list[dict]:
         from .reextraction import reextract_many
 
-        return reextract_many(self, slugs, progress)
+        return reextract_many(self, slugs, progress, recognition=recognition)
 
     def file(self, relative: str) -> Path | None:
         """Resolve only recorded documents within the optional original directory."""

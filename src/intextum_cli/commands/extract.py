@@ -48,6 +48,7 @@ def cmd_extract(args: argparse.Namespace) -> int:
         recognition = load_recognition_settings(
             input_dir,
             env_file=args.env_file,
+            force_ocr=args.force_ocr,
             ocr_engine=args.ocr_engine,
             ocr_languages=args.ocr_languages,
             table_mode=args.table_mode,
@@ -186,27 +187,14 @@ def cmd_extract(args: argparse.Namespace) -> int:
         retries=args.retries,
         force=args.force,
         classify_only=args.classify_only,
-        force_ocr=args.force_ocr,
-        ocr_engine=recognition.ocr_engine,
-        ocr_languages=recognition.ocr_languages,
-        table_mode=recognition.table_mode,
-        detect_marks=recognition.detect_marks,
-        document_timeout=recognition.document_timeout,
+        **recognition.model_dump(),
         max_output_tokens=args.max_output_tokens,
         thinking=args.thinking,
         context_length=context_length,
         keep_duplicates=args.keep_duplicates,
         overrides=overrides,
     )
-    converter = Converter(
-        store,
-        force_ocr=options.force_ocr,
-        ocr_engine=options.ocr_engine,
-        ocr_languages=options.ocr_languages,
-        table_mode=options.table_mode,
-        detect_marks=options.detect_marks,
-        document_timeout=options.document_timeout,
-    )
+    converter = Converter(store, **recognition.model_dump())
     summary = run(
         groups,
         converter=converter,

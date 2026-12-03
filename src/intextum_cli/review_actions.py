@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from nicegui import run, ui
 
+from .config import RecognitionSettings
 from .edits import correction_applies
 from .reextraction import availability
 from .review import display_value
+from .review_recognition import RecognitionForm
 from .store import StorageError
 from .verification import NONE_OPTION
 from .view import Library
@@ -33,7 +35,7 @@ class ReviewActions:
             "Change class…", on_click=lambda: self.class_dialog(slug, result)
         ).mark("change-class")
         extract = ui.menu_item(
-            "Re-extract group", on_click=lambda: self.extract(slug, result)
+            "Re-extract group…", on_click=lambda: self.extraction_dialog(slug, result)
         ).mark("reextract")
         reason = availability(self.library)
         for item in (change, extract):
@@ -357,20 +359,48 @@ class ReviewActions:
                 save_button = ui.button("Save class", on_click=save).props("no-caps")
         dialog.open()
 
-    async def extract(self, slug: str, result: dict):
+    def extraction_dialog(self, slug: str, result: dict) -> None:
+        with (
+            self.host(),
+            ui.dialog() as dialog,
+            ui.card().classes("w-[480px] max-w-full gap-3"),
+        ):
+            ui.label(f"Re-extract {result['group']}").classes("text-lg font-semibold")
+            form = RecognitionForm(self.library)
+
+            async def begin():
+                recognition = form.read()
+                if recognition is None:
+                    return
+                dialog.close()
+                await self.extract(slug, result, recognition)
+
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Cancel", on_click=dialog.close).props("flat no-caps")
+                ui.button("Re-extract", on_click=begin).props("no-caps")
+        dialog.open()
+
+    async def extract(
+        self, slug: str, result: dict, recognition: RecognitionSettings | None = None
+    ):
         if self.busy:
             return
         self.busy = True
         for button in self.buttons:
             button.disable()
         with self.client.content:
-            await self.run_extraction(slug, result)
+            await self.run_extraction(slug, result, recognition)
 
-    async def run_extraction(self, slug: str, result: dict):
+    async def run_extraction(
+        self, slug: str, result: dict, recognition: RecognitionSettings | None
+    ):
         ui.notify("Re-extracting group…")
         try:
             updated = await run.io_bound(
-                self.library.reextract, slug, result["review"]["revision"]
+                self.library.reextract,
+                slug,
+                result["review"]["revision"],
+                recognition=recognition,
             )
             if updated.get("status") == "failed":
                 ui.notify(updated.get("error") or "Extraction failed", type="negative")

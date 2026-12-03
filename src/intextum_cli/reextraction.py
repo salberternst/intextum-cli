@@ -7,7 +7,12 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from .classify import LlmClassifier
-from .config import DEFAULT_BASE_URL, load_llm_settings, load_verifier_settings
+from .config import (
+    DEFAULT_BASE_URL,
+    RecognitionSettings,
+    load_llm_settings,
+    load_verifier_settings,
+)
 from .convert import Converter
 from .groups import Group
 from .llm import OpenAiJsonLlm
@@ -29,7 +34,20 @@ def availability(library: Library) -> str | None:
     return None
 
 
-def reextract(library: Library, slug: str, revision: str) -> dict:
+def recorded_recognition(library: Library) -> RecognitionSettings:
+    saved = json.loads(library.store.metadata()["extraction_plan"])["options"]
+    return RecognitionSettings.model_validate(
+        {key: saved[key] for key in RecognitionSettings.model_fields if key in saved}
+    )
+
+
+def reextract(
+    library: Library,
+    slug: str,
+    revision: str,
+    *,
+    recognition: RecognitionSettings | None = None,
+) -> dict:
     from .review_state import ReviewConflict
 
     # Coordinate with CLI runs and class changes without holding a SQLite write
@@ -40,12 +58,16 @@ def reextract(library: Library, slug: str, revision: str) -> dict:
             raise KeyError(slug)
         if result["review"]["revision"] != revision:
             raise ReviewConflict("This result changed. Refresh before extracting.")
-        _run_groups(library, [result])
+        _run_groups(library, [result], recognition=recognition)
         return library.result(slug)
 
 
 def reextract_many(
-    library: Library, slugs: list[str], progress: Callable[[int], None] | None = None
+    library: Library,
+    slugs: list[str],
+    progress: Callable[[int], None] | None = None,
+    *,
+    recognition: RecognitionSettings | None = None,
 ) -> list[dict]:
     """Re-extract several results in one pipeline run.
 
@@ -69,7 +91,7 @@ def reextract_many(
             if progress is not None:
                 progress(finished)
 
-        _run_groups(library, results, group_finished)
+        _run_groups(library, results, group_finished, recognition=recognition)
         return [library.result(slug) for slug in slugs]
 
 
@@ -77,6 +99,8 @@ def _run_groups(
     library: Library,
     results: list[dict],
     on_group_finished: Callable[[str], None] | None = None,
+    *,
+    recognition: RecognitionSettings | None = None,
 ) -> None:
     if error := availability(library):
         raise ValueError(error)
@@ -102,6 +126,8 @@ def _run_groups(
                 f"{result['group']} is absent from the latest CLI extraction scope."
             )
     saved = plan["options"]
+    if recognition is not None:
+        saved.update(recognition.model_dump(exclude_unset=True))
     verifier = load_verifier_settings(root, max_chars=saved.get("max_chars"))
     settings = load_llm_settings(
         root,

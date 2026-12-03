@@ -13,7 +13,7 @@ Documents → Docling → classify group → extract schema fields → SQLite �
 - **Group related files.** Extract a letter and its spreadsheet attachment together.
 - **Define schemas in YAML.** Choose fields, types, and evidence rules per class.
 - **Trace every value.** Keep evidence linked to source files and pages where available.
-- **Review and correct.** Missing, invalid, and unsupported values trigger review.
+- **Review and correct.** Check flagged values or re-extract with different OCR and table settings in the viewer.
 - **Run incrementally.** Reuse cached conversions and skip unchanged groups.
 
 ## Quick start
