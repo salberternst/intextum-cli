@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import importlib.metadata
 import io
@@ -173,6 +174,23 @@ class DocumentStore:
             return manifest, document
         except (OSError, ValueError, TypeError, AttributeError):
             return None
+
+    def load_with_images(self, key: str):
+        """Load a cached conversion for further processing with its local images."""
+        from docling_core.types.doc import DoclingDocument
+
+        cached = self.read(key)
+        if cached is None:
+            return None
+        manifest, data = cached
+        for item in [*data["pages"].values(), *data.get("pictures", [])]:
+            if image := item.get("image"):
+                name = str(image["uri"]).removeprefix("assets/")
+                raw = self.asset(key, name)
+                if raw is None:
+                    return None
+                image["uri"] = "data:image/png;base64," + base64.b64encode(raw).decode()
+        return manifest["pages"], DoclingDocument.model_validate(data)
 
     def asset(self, key: str, filename: str) -> bytes | None:
         if not KEY_PATTERN.fullmatch(key) or not ASSET_PATTERN.fullmatch(filename):

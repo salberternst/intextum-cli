@@ -158,6 +158,7 @@ def test_granite_recognizes_tables_alongside_the_selected_ocr(mode):
     [
         ("granite_docling", "auto", None, "full"),
         ("granite_docling_v2_500m", "auto", "auto", "full"),
+        ("granite_docling_v2_500m", "fine", True, "full-text-retry"),
         ("granite_docling_v2_500m", "coarse", False, "formula"),
         ("granite_docling_v2_500m", "fine", True, "table"),
         ("granite_docling_v2_2b", "auto", None, "ocr"),
@@ -188,7 +189,7 @@ def test_whole_page_conversion_options(model, detail, route, content):
             ).get("fine_route")
             == route
         )
-        if content == "full":
+        if content in ("full", "full-text-retry"):
             assert vlm.doclang.tasks is None
         else:
             assert vlm.page_prompt() == f"<doclang> [<{content}>, <layout>]"
@@ -274,6 +275,106 @@ def test_page_model_keeps_empty_pages_and_source_evidence(tmp_path, monkeypatch)
     other = tmp_path / "example.txt"
     other.write_text("Example native text")
     assert converter.cache_key(other) == Converter().cache_key(other)
+
+
+@pytest.mark.parametrize("cached_full", [False, True])
+def test_granite_retries_only_sparse_non_table_pages(
+    tmp_path, monkeypatch, cached_full
+):
+    from docling_core.types.doc import (
+        BoundingBox,
+        DocItemLabel,
+        DoclingDocument,
+        ImageRef,
+        ProvenanceItem,
+        Size,
+        TableCell,
+        TableData,
+    )
+    from PIL import Image
+
+    path = tmp_path / "example.pdf"
+    path.write_bytes(b"Example input for mocked page recognition")
+    store = WorkspaceStore(tmp_path / "workspace.sqlite", create=True)
+    calls = []
+
+    def prov(number):
+        return ProvenanceItem(
+            page_no=number, bbox=BoundingBox(l=1, t=5, r=4, b=1), charspan=(0, 1)
+        )
+
+    def recognize(path, page_range=None):
+        calls.append(page_range)
+        document = DoclingDocument(name="Example gallery inventory")
+        for n in range(1, 5 if page_range is None else 2):
+            document.add_page(
+                n,
+                Size(width=50, height=50),
+                ImageRef.from_pil(Image.new("RGB", (50, 50), "white"), dpi=72),
+            )
+        if page_range is None:
+            document.add_text(
+                label=DocItemLabel.TEXT,
+                text="Inventory of the example collection.",
+                prov=prov(1),
+            )
+            document.add_text(label=DocItemLabel.TEXT, text="A", prov=prov(2))
+            document.add_table(
+                prov=prov(3),
+                data=TableData(
+                    num_rows=1,
+                    num_cols=1,
+                    table_cells=[
+                        TableCell(
+                            text="X",
+                            start_row_offset_idx=0,
+                            end_row_offset_idx=1,
+                            start_col_offset_idx=0,
+                            end_col_offset_idx=1,
+                        )
+                    ],
+                ),
+            )
+        elif page_range == (2, 2):
+            for text in ["A", "Example print by the gallery."]:
+                document.add_text(label=DocItemLabel.TEXT, text=text, prov=prov(1))
+        return SimpleNamespace(document=document)
+
+    def page_converter(self, content=None):
+        def convert(path, page_range=None):
+            assert (content == "ocr") == (page_range is not None)
+            return recognize(path, page_range)
+
+        return SimpleNamespace(convert=convert)
+
+    monkeypatch.setattr(Converter, "_page_converter", page_converter)
+    model = "granite_docling_v2_2b"
+    if cached_full:
+        original = Converter(store, page_model=model).convert(path)
+        assert original.pages[1] == "A"
+    converter = Converter(store, page_model=model, page_content="full-text-retry")
+    result = converter.convert(path)
+    assert result.error is None
+    assert calls == [None, (2, 2), (4, 4)]
+    assert result.pages[1].split() == "A Example print by the gallery.".split()
+    assert "X" in result.pages[2] and result.pages[3] == ""
+    assert {e["page"] for e in result.elements if e["page_index"] == 1} == {2}
+    assert result.notes == [
+        "Page 2: additional text from Granite Text retry.",
+        "Page 4: Granite Text retry found no additional text.",
+    ]
+    record = store.cache.conversion(result.conversion_key)
+    assert record.manifest["image_pages"] == [1, 2, 3, 4]
+    assert len(record.document["tables"]) == 1
+    if cached_full:
+        assert result.conversion_key != original.conversion_key
+        base = store.cache.conversion(original.conversion_key)
+        assert (
+            base.pages[1] == "A"
+            and base.document["tables"] == record.document["tables"]
+        )
+    assert converter.convert(path).pages == result.pages
+    assert len(calls) == 3
 
 
 @pytest.mark.parametrize("mode,reconstructed", [("ruled", 1), ("predicted", 0)])

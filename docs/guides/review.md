@@ -169,7 +169,11 @@ including when switching back to an earlier class.
 Under **Page model (PDF and images)**, choose **Standard** to select separate
 OCR and table models, or select **Granite Docling 258M**, **Granite Docling V2
 500M** or **Granite Docling V2 2B** for whole-page conversion. With V2,
-**Page content** selects the full page, tables, text or formulas. The 500M
+**Page content** selects the full page, tables, text or formulas. If Full page
+read the tables but missed the text on another page, choose **Full page +
+retry sparse pages as Text** and re-extract the group. The viewer reuses a
+matching cached full-page conversion and supplements sparse pages that contain
+no table. The 500M
 model also offers **Page detail**, including **Automatic per page** and
 **Fine** for small print. These controls are shared by the group and list dialogs.
 

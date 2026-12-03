@@ -80,7 +80,7 @@ table modes, and mark detection limits.
 | `--force-ocr` | OCR every page. |
 | `--page-model standard\|granite_docling\|granite_docling_v2_500m\|granite_docling_v2_2b` | Recognition pipeline for PDFs and images. Defaults to `standard`. Also settable with `INTEXTUM_PAGE_MODEL`. |
 | `--page-detail auto\|coarse\|fine` | V2 500M visual detail. Defaults to automatic selection per page. Also settable with `INTEXTUM_PAGE_DETAIL`. |
-| `--page-content full\|table\|ocr\|formula` | V2 content selection. Defaults to the full page. Also settable with `INTEXTUM_PAGE_CONTENT`. |
+| `--page-content full\|full-text-retry\|table\|ocr\|formula` | V2 content selection. Defaults to the full page. `full-text-retry` retries sparse pages in Text mode. Also settable with `INTEXTUM_PAGE_CONTENT`. |
 | `--ocr-engine auto\|tesseract\|ocrmac\|rapidocr\|easyocr` | Select a local OCR engine. RapidOCR uses PyTorch. The default is Docling automatic selection. Also settable with `INTEXTUM_OCR_ENGINE`. |
 | `--ocr-dpi 216\|300\|400` | OCR render resolution. Default 216 DPI. Choose an explicit engine for higher resolutions. Also settable with `INTEXTUM_OCR_DPI`. |
 | `--ocr-language LANGUAGE` | Use a portable code such as `iso:de` or an engine-specific code. Repeat for multiple languages. RapidOCR uses the first language. Also settable with `INTEXTUM_OCR_LANGUAGES`. |

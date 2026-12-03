@@ -46,6 +46,51 @@ def extraction_layers() -> set:
     return {ContentLayer.BODY, ContentLayer.FURNITURE}
 
 
+def add_page_text(document, page_no: int, retry) -> bool:
+    """Insert newly recognized text in reading order, retaining the original items."""
+    from docling_core.types.doc import TextItem
+
+    traversal = dict(
+        traverse_pictures=True, included_content_layers=extraction_layers()
+    )
+    existing = {
+        " ".join(item.text.split()).casefold()
+        for item in document.texts
+        if any(p.page_no == page_no for p in item.prov)
+    }
+    # Granite builds each page independently. Insert before the next page's
+    # top-level item, including when that page begins with a nested list.
+    following = next(
+        (
+            item
+            for item, _ in document.iterate_items(**traversal)
+            if any(p.page_no > page_no for p in item.prov)
+        ),
+        None,
+    )
+    while following is not None and following.parent != document.body.get_ref():
+        following = following.parent.resolve(document) if following.parent else None
+    added = False
+    for item, _ in retry.iterate_items(**traversal):
+        if not isinstance(item, TextItem) or not item.prov or not item.text.strip():
+            continue
+        if " ".join(item.text.split()).casefold() in existing:
+            continue
+        options = dict(
+            label=item.label,
+            text=item.text,
+            orig=item.orig,
+            content_layer=item.content_layer,
+            prov=item.prov[0].model_copy(update={"page_no": page_no}),
+        )
+        if following is None:
+            document.add_text(**options)
+        else:
+            document.insert_text(**options, sibling=following, after=False)
+        added = True
+    return added
+
+
 def element_index(document, pages: list[str], paged: bool) -> list[dict[str, Any]]:
     """Map serialization parts back to the existing, unchanged source text."""
     from docling_core.transforms.serializer.markdown import (

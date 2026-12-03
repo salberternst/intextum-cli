@@ -29,13 +29,41 @@ from .conversion_readers import read_csv_text, read_msg_text
 from .conversion_recovery import restore_recognized_text
 from .conversion_tables import restore_ruled_tables
 from .document_cache import DocumentStore
-from .document_model import compact_tables, extraction_layers, synthetic_document
+from .document_model import (
+    add_page_text,
+    compact_tables,
+    extraction_layers,
+    synthetic_document,
+)
 from .store import WorkspaceStore
 from .store_records import SourceReference
 
 logger = logging.getLogger(__name__)
 
 _PAGE_BREAK = "\n<!-- intextum-page-break -->\n"
+
+
+def _markdown(document, **options) -> str:
+    return compact_tables(
+        document.export_to_markdown(
+            escape_html=False,
+            escape_underscores=False,
+            traverse_pictures=True,
+            included_content_layers=extraction_layers(),
+            **options,
+        )
+    )
+
+
+def _require_complete(conversion) -> None:
+    if getattr(getattr(conversion, "status", None), "value", None) == "partial_success":
+        details = "; ".join(error.error_message for error in conversion.errors)
+        raise RuntimeError(
+            "Document recognition was incomplete (possibly a timeout). "
+            + (details or "Retry the conversion or inspect the original.")
+        )
+
+
 # A file has text if it has at least this many letters (after dropping image
 # placeholders), or at least MIN_ID_LABELS identifier-style numbers such as
 # "12_3_456" or "205/1" (drawings and maps often carry nothing else). Plain digit
@@ -216,7 +244,7 @@ class Converter:
         self.document_timeout = document_timeout
         self._docling = None
         self._docling_ocr = None
-        self._docling_vlm = None
+        self._page_converters = {}
         self._memory: dict[str, ConvertedFile] = {}
         self.documents = DocumentStore(store) if store else None
         self._conversion_lock = threading.RLock()
@@ -308,9 +336,10 @@ class Converter:
             self.page_model != "standard" and path.suffix.lower() in PAGE_MODEL_SUFFIXES
         )
 
-    def _page_converter(self):
-        if self._docling_vlm is not None:
-            return self._docling_vlm
+    def _page_converter(self, content: str | None = None):
+        content = content or self.page_content
+        if content in self._page_converters:
+            return self._page_converters[content]
 
         from docling.datamodel.base_models import InputFormat
         from docling.document_converter import (
@@ -333,12 +362,12 @@ class Converter:
         if preset not in VlmConvertOptions.list_preset_ids():
             raise ValueError(f"Install intextum-cli[granite] to use {preset}.")
         vlm = VlmConvertOptions.from_preset(preset)
-        if preset in V2_PAGE_MODELS and self.page_content != "full":
+        if preset in V2_PAGE_MODELS and content not in ("full", "full-text-retry"):
             from docling.datamodel.pipeline_options import DocLangOptions
             from docling.datamodel.vlm_prompts import DocLangTask
 
             vlm.doclang = DocLangOptions(
-                tasks=[DocLangTask(self.page_content), DocLangTask.LAYOUT]
+                tasks=[DocLangTask(content), DocLangTask.LAYOUT]
             )
         if preset == "granite_docling_v2_500m":
             vlm.model_spec.extra_generation_config["extra_processor_kwargs"] = {
@@ -352,7 +381,7 @@ class Converter:
             generate_picture_images=True,
             document_timeout=self.document_timeout,
         )
-        self._docling_vlm = DocumentConverter(
+        self._page_converters[content] = DocumentConverter(
             format_options={
                 InputFormat.PDF: PdfFormatOption(
                     pipeline_cls=VlmPipeline, pipeline_options=options
@@ -362,7 +391,7 @@ class Converter:
                 ),
             }
         )
-        return self._docling_vlm
+        return self._page_converters[content]
 
     def cache_key(self, path: Path) -> str:
         # Document and text share one identity, including extension and Core version.
@@ -527,6 +556,12 @@ class Converter:
     def _convert_uncached(
         self, path: Path, suffix: str
     ) -> tuple[list[str], bool, list[str]]:
+        if (
+            self.page_content == "full-text-retry"
+            and self.page_model in V2_PAGE_MODELS
+            and suffix in PAGE_MODEL_SUFFIXES
+        ):
+            return self._retry_sparse_pages(path)
         if suffix in PLAIN_TEXT_SUFFIXES:
             pages = [path.read_text(encoding="utf-8", errors="replace")]
             self._converted_document = synthetic_document(path.name, pages)
@@ -568,6 +603,43 @@ class Converter:
             self._converted_document = initial_document
         return pages, paged, []
 
+    def _retry_sparse_pages(self, path: Path) -> tuple[list[str], bool, list[str]]:
+        cached = None
+        if self.documents:
+            full_key = DocumentStore.key(
+                file_digest(path),
+                path.suffix,
+                page_model=self.page_model,
+                page_detail=self.page_detail,
+                page_content="full",
+            )
+            cached = self.documents.load_with_images(full_key)
+        if cached is None:
+            pages, paged = self._convert_with_docling(path)
+            document = self._converted_document
+        else:
+            pages, document = cached
+            paged = bool(document.pages)
+            self._converted_document = document
+
+        table_pages = {p.page_no for table in document.tables for p in table.prov}
+        notes = []
+        for index, number in enumerate(sorted(document.pages)):
+            if number in table_pages or _has_content([pages[index]]):
+                continue
+            conversion = self._page_converter("ocr").convert(
+                path, page_range=(number, number)
+            )
+            _require_complete(conversion)
+            if add_page_text(document, number, conversion.document):
+                pages[index] = _markdown(document, page_no=number)
+                notes.append(f"Page {number}: additional text from Granite Text retry.")
+            else:
+                notes.append(
+                    f"Page {number}: Granite Text retry found no additional text."
+                )
+        return pages, paged, notes
+
     def _convert_with_docling(
         self, path: Path, *, force_ocr: bool | None = None
     ) -> tuple[list[str], bool]:
@@ -579,15 +651,7 @@ class Converter:
             else self._document_converter(force_ocr)
         )
         conversion = converter.convert(path)
-        if (
-            getattr(getattr(conversion, "status", None), "value", None)
-            == "partial_success"
-        ):
-            details = "; ".join(error.error_message for error in conversion.errors)
-            raise RuntimeError(
-                "Document recognition was incomplete (possibly a timeout). "
-                + (details or "Retry the conversion or inspect the original.")
-            )
+        _require_complete(conversion)
         document = conversion.document
         if not whole_page:
             if self.table_mode == "ruled":
@@ -610,25 +674,12 @@ class Converter:
             [document.export_to_markdown(traverse_pictures=True)]
         )
         # Plain characters for the model: no &amp; entities or \\_ escapes.
-        markdown_options = dict(
-            escape_html=False,
-            escape_underscores=False,
-            traverse_pictures=True,
-            included_content_layers=extraction_layers(),
-        )
-        markdown = compact_tables(
-            document.export_to_markdown(
-                page_break_placeholder=_PAGE_BREAK, **markdown_options
-            )
-        )
+        markdown = _markdown(document, page_break_placeholder=_PAGE_BREAK)
         paged = bool(document.pages)
         pages = markdown.split(_PAGE_BREAK) if paged else [markdown]
         if whole_page and paged and len(pages) != len(document.pages):
             # A tables-only run can have empty pages between the matches.
             pages = [
-                compact_tables(
-                    document.export_to_markdown(page_no=number, **markdown_options)
-                )
-                for number in sorted(document.pages)
+                _markdown(document, page_no=number) for number in sorted(document.pages)
             ]
         return pages, paged

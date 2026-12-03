@@ -118,6 +118,13 @@ document used for the viewer, source text and evidence links. The default
 to extract only that content with layout positions. This also limits the
 source text available to subsequent field extraction.
 
+Use `--page-content full-text-retry` when a scan has a readable table but
+another page came back blank or with only a logo. This mode starts with the
+full-page conversion, reusing the matching cached document when available.
+On pages with very little recognized text and no detected table, it runs
+Granite in Text mode and adds any new text with its page positions. Conversion
+notes list the pages retried.
+
 ```bash
 intextum convert example.pdf --page-model granite_docling_v2_500m --page-detail fine --page-content table
 ```

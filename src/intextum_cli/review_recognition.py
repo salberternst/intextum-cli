@@ -52,6 +52,7 @@ class RecognitionForm:
             ui.select(
                 {
                     "full": "Full page",
+                    "full-text-retry": "Full page + retry sparse pages as Text",
                     "table": "Tables",
                     "ocr": "Text",
                     "formula": "Formulas",
