@@ -13,7 +13,9 @@ from pathlib import Path
 from .config import (
     DEFAULT_DOCUMENT_TIMEOUT,
     DEFAULT_OCR_DPI,
+    DEFAULT_TABLE_MODEL,
     OCR_ENGINES,
+    TABLE_MODELS,
     TABLE_MODES,
     parse_ocr_dpi,
 )
@@ -181,6 +183,7 @@ class Converter:
         ocr_dpi: int = DEFAULT_OCR_DPI,
         ocr_languages: list[str] | tuple[str, ...] = (),
         table_mode: str = "ruled",
+        table_model: str = DEFAULT_TABLE_MODEL,
         detect_marks: bool = False,
         document_timeout: float = DEFAULT_DOCUMENT_TIMEOUT,
     ):
@@ -188,12 +191,15 @@ class Converter:
             raise ValueError(f"unknown OCR engine: {ocr_engine}")
         if table_mode not in TABLE_MODES:
             raise ValueError(f"unknown table mode: {table_mode}")
+        if table_model not in TABLE_MODELS:
+            raise ValueError(f"unknown table model: {table_model}")
         self.store = store
         self.force_ocr = force_ocr
         self.ocr_engine = ocr_engine
         self.ocr_dpi = parse_ocr_dpi(ocr_dpi, ocr_engine)
         self.ocr_languages = tuple(ocr_languages)
         self.table_mode = table_mode
+        self.table_model = table_model
         self.detect_marks = detect_marks
         self.document_timeout = document_timeout
         self._docling = None
@@ -217,8 +223,11 @@ class Converter:
     def _build_docling(self, *, force_ocr: bool):
         from docling.datamodel.base_models import InputFormat
         from docling.datamodel.pipeline_options import (
+            EasyOcrOptions,
             OcrMacOptions,
             PdfPipelineOptions,
+            RapidOcrOptions,
+            TableStructureOptions,
             TesseractCliOcrOptions,
         )
         from docling.document_converter import (
@@ -238,6 +247,10 @@ class Converter:
             options.ocr_options = TesseractCliOcrOptions()
         elif self.ocr_engine == "ocrmac":
             options.ocr_options = OcrMacOptions()
+        elif self.ocr_engine == "rapidocr":
+            options.ocr_options = RapidOcrOptions(backend="torch")
+        elif self.ocr_engine == "easyocr":
+            options.ocr_options = EasyOcrOptions()
         if self.ocr_dpi != DEFAULT_OCR_DPI:
             if not hasattr(options.ocr_options, "scale"):
                 raise ValueError("Upgrade Docling to use a higher OCR resolution.")
@@ -246,11 +259,19 @@ class Converter:
         if self.ocr_languages:
             options.ocr_options.lang = list(self.ocr_languages)
         options.ocr_options.force_full_page_ocr = force_ocr
-        # Predicted cells keep scanned entries and text spanning several columns
-        # apart from the PDF's own text cells.
-        options.table_structure_options.do_cell_matching = (
-            self.table_mode != "predicted"
-        )
+        matching = self.table_mode != "predicted"
+        if self.table_model == "tableformer-v2":
+            try:
+                from docling.datamodel.pipeline_options import TableStructureV2Options
+            except ImportError as exc:
+                raise ValueError("Upgrade Docling to use TableFormer V2.") from exc
+            options.table_structure_options = TableStructureV2Options(
+                do_cell_matching=matching
+            )
+        else:
+            options.table_structure_options = TableStructureOptions(
+                do_cell_matching=matching
+            )
         return DocumentConverter(
             format_options={
                 InputFormat.PDF: PdfFormatOption(pipeline_options=options),
@@ -268,6 +289,7 @@ class Converter:
             ocr_dpi=self.ocr_dpi,
             ocr_languages=self.ocr_languages,
             table_mode=self.table_mode,
+            table_model=self.table_model,
             detect_marks=self.detect_marks,
         )
 
@@ -324,6 +346,7 @@ class Converter:
                 ocr_dpi=self.ocr_dpi,
                 ocr_languages=self.ocr_languages,
                 table_mode=self.table_mode,
+                table_model=self.table_model,
                 detect_marks=self.detect_marks,
             )
         return key
@@ -397,6 +420,7 @@ class Converter:
                     ocr_dpi=self.ocr_dpi,
                     ocr_languages=self.ocr_languages,
                     table_mode=self.table_mode,
+                    table_model=self.table_model,
                     detect_marks=self.detect_marks,
                 ),
             )

@@ -465,6 +465,7 @@ def test_review_and_reextraction_api_validate_changes(workspace):
         revision = response.json()["review"]["revision"]
         for invalid in (
             {"table_mode": "guess"},
+            {"table_model": "guess"},
             {"ocr_engine": "unknown"},
             {"ocr_languages": "eng"},
             {"document_timeout": 0},
@@ -577,7 +578,10 @@ def test_group_recognition_dialog_prefills_settings_and_runs_on_submit(workspace
             user.find(marker="result-menu").click()
             user.find(marker="reextract").click()
             await user.should_see("Re-extract bundle")
-            assert next(iter(user.find("Table mode").elements)).value == "docling"
+            assert next(iter(user.find("Table model").elements)).value == "tableformer"
+            assert (
+                next(iter(user.find(marker="table-mode").elements)).value == "docling"
+            )
             assert next(iter(user.find("OCR engine").elements)).value == "tesseract"
             assert next(iter(user.find("OCR resolution").elements)).value == 300
             assert next(iter(user.find("OCR languages").elements)).value == "eng"
@@ -586,18 +590,21 @@ def test_group_recognition_dialog_prefills_settings_and_runs_on_submit(workspace
             assert len(llm.calls) == before
             user.find(marker="result-menu").click()
             user.find(marker="reextract").click()
-            user.find("Table mode").click()
+            user.find(marker="table-mode").click()
             user.find("predicted").click()
+            user.find("Table model").click()
+            user.find("TableFormer V2").click()
             user.find("OCR engine").click()
             user.find("auto").click()
             (resolution,) = user.find("OCR resolution").elements
             assert not resolution.enabled and resolution.value == 216
             user.find("OCR engine").click()
-            user.find("ocrmac").click()
+            user.find("rapidocr").click()
+            assert next(iter(user.find("OCR languages").elements)).value == "iso:en"
             user.find("OCR resolution").click()
             user.find("400 DPI").click()
             user.find("OCR every page").click()
-            user.find("OCR languages").clear().type("de-DE, en-US")
+            user.find("OCR languages").clear().type("iso:de")
             user.find("Document timeout (seconds)").clear()
             user.find(kind=ui.button, content="Re-extract").click()
             await user.should_see("Re-extract bundle")
@@ -623,9 +630,10 @@ def test_group_recognition_dialog_prefills_settings_and_runs_on_submit(workspace
     source = lib.store.results.source("bundle", "main.txt")
     settings = lib.store.cache.conversion(source["conversion_key"]).settings
     assert settings["table_mode"] == "predicted"
-    assert settings["ocr_engine"] == "ocrmac"
+    assert settings["table_model"] == "tableformer-v2"
+    assert settings["ocr_engine"] == "rapidocr"
     assert settings["ocr_dpi"] == 400
-    assert settings["ocr_languages"] == ["de-DE", "en-US"]
+    assert settings["ocr_languages"] == ["iso:de"]
     assert settings["ocr"] == "force"
 
 

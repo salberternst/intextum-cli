@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 
 from . import __version__
-from .config import OCR_DPI_VALUES, OCR_ENGINES, TABLE_MODES
+from .config import OCR_DPI_VALUES, OCR_ENGINES, TABLE_MODELS, TABLE_MODES
 
 
 def _add_ocr_args(parser: argparse.ArgumentParser) -> None:
@@ -22,7 +22,7 @@ def _add_ocr_args(parser: argparse.ArgumentParser) -> None:
         "--ocr-dpi",
         type=int,
         choices=OCR_DPI_VALUES,
-        help="OCR render resolution for ocrmac or tesseract "
+        help="OCR render resolution for an explicitly selected engine "
         "(INTEXTUM_OCR_DPI in environment or .env; default: 216)",
     )
     group.add_argument(
@@ -39,6 +39,12 @@ def _add_ocr_args(parser: argparse.ArgumentParser) -> None:
         help="table recognition (INTEXTUM_TABLE_MODE in environment or .env): "
         "Docling with ruled-form reconstruction (default), Docling cells matched "
         "to PDF text, or Docling-predicted cells",
+    )
+    group.add_argument(
+        "--table-model",
+        choices=TABLE_MODELS,
+        help="Docling table structure model (INTEXTUM_TABLE_MODEL in environment "
+        "or .env; default: tableformer)",
     )
     group.add_argument(
         "--detect-marks",

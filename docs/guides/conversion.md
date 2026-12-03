@@ -40,7 +40,14 @@ them, for example `--ocr-engine ocrmac --ocr-language de-DE`.
 codes follow the selected engine. Without these options, Docling chooses its OCR
 engine and default languages.
 
-For small print, try `--ocr-dpi 300` with `ocrmac` or `tesseract`. This renders
+`rapidocr` uses Docling's RapidOCR integration with PyTorch. `easyocr` uses
+EasyOCR and can be installed from this checkout with
+`python -m pip install -e ".[easyocr]"`. Both process documents locally and
+may download model weights on first use. To compare engines for German, set
+`--ocr-language iso:de`. RapidOCR uses the first language when several are
+specified. [Docling OCR engines](https://docling-project.github.io/docling/concepts/OCR/)
+
+For small print, try `--ocr-dpi 300` with any explicit engine. This renders
 the page at 300 DPI before recognition. The default is 216 DPI. Try 400 DPI
 if the original has fine detail and 300 DPI still misses characters. Higher
 resolutions use more memory and can take longer. Enlarging a blurry scan can
@@ -51,7 +58,7 @@ Resolution applies wherever OCR runs, including with `--force-ocr`. The
 `ocrmac` engine already uses Apple Vision's accurate recognition mode. Choose
 an explicit engine to set the resolution. [Docling OCR options](https://docling-project.github.io/docling/reference/pipeline_options/#docling.datamodel.pipeline_options.OcrOptions)
 
-Engine, resolution, language, table mode, and mark-detection changes invalidate conversion
+Engine, resolution, language, table model, table mode, and mark-detection changes invalidate conversion
 and extraction caches. The viewer lets you change recognition settings for a
 single [re-extraction](review.md#re-extraction-settings). Rebuilding a document
 view uses the OCR and table settings of its cached conversion.
@@ -63,15 +70,19 @@ view uses the OCR and table settings of its cached conversion.
 | Mode | Behavior |
 | --- | --- |
 | `ruled` (default) | Use Docling's tables and reconstruct large forms with clear black rules from the page image and positioned text. |
-| `docling` | Keep Docling's tables, filled with the PDF's own text. |
-| `predicted` | Fill Docling's table cells from its own cell prediction, which can keep scanned entries and text spanning several columns apart. |
+| `docling` | Match Docling's table cells to text from the page, including OCR. |
+| `predicted` | Use the predicted cell boundaries to retrieve text directly from the document. Cells can be empty in image-only scans. |
 
 Reconstruction keeps adjacent columns separate even when the PDF originally
 grouped their text together. Red cancellation lines do not count as table rules.
 Original page images remain available for review.
 
-Set `INTEXTUM_TABLE_MODE` in the folder's `.env` to use the same mode across
-conversion and extraction.
+Use `--table-model tableformer` (V1, default) or `--table-model tableformer-v2`
+to select the structure model independently. V2 is a preview and downloads its
+weights on first use. Compare the models with `--table-mode docling` and the
+same OCR settings so that ruled-form reconstruction does not replace their
+tables. Set `INTEXTUM_TABLE_MODEL` and `INTEXTUM_TABLE_MODE` in the folder's
+`.env` to reuse a combination. [TableFormer V2 model card](https://huggingface.co/docling-project/TableFormerV2)
 
 ## Detecting drawn marks
 

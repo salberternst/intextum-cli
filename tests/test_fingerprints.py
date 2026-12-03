@@ -59,6 +59,7 @@ def test_code_changes_invalidate_only_processing_results(
         {"ocr_engine": "tesseract"},
         {"ocr_languages": ["deu"]},
         {"table_mode": "docling"},
+        {"table_model": "tableformer-v2"},
         {"detect_marks": True},
     ],
 )

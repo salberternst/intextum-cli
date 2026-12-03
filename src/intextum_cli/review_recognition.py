@@ -24,8 +24,19 @@ class RecognitionForm:
             "The last CLI run supplies the defaults. Changes apply to this run only."
         ).classes("text-sm muted")
         with ui.grid(columns=2).classes("w-full gap-3"):
-            self.tables = ui.select(
-                list(TABLE_MODES), label="Table mode", value=self.recorded.table_mode
+            self.tables = (
+                ui.select(
+                    list(TABLE_MODES),
+                    label="Table mode",
+                    value=self.recorded.table_mode,
+                )
+                .props("outlined dense")
+                .mark("table-mode")
+            )
+            self.table_model = ui.select(
+                {"tableformer": "TableFormer V1", "tableformer-v2": "TableFormer V2"},
+                label="Table model",
+                value=self.recorded.table_model,
             ).props("outlined dense")
             self.engine = ui.select(
                 list(OCR_ENGINES), label="OCR engine", value=self.recorded.ocr_engine
@@ -34,7 +45,7 @@ class RecognitionForm:
                 "OCR languages",
                 value=", ".join(self.recorded.ocr_languages),
                 placeholder="Engine defaults",
-            ).props('outlined dense hint="Comma-separated language codes"')
+            ).props('outlined dense hint="For German across engines, enter iso:de"')
             self.dpi = ui.select(
                 {dpi: f"{dpi} DPI" for dpi in OCR_DPI_VALUES},
                 label="OCR resolution",
@@ -47,12 +58,27 @@ class RecognitionForm:
                     self.dpi.set_value(DEFAULT_OCR_DPI)
                 self.dpi.set_enabled(not automatic)
                 self.dpi.props["hint"] = (
-                    "Choose ocrmac or tesseract to adjust DPI"
+                    "Choose an OCR engine to adjust DPI"
                     if automatic
                     else "Higher DPI takes more time and memory"
                 )
 
-            self.engine.on_value_change(update_resolution)
+            def change_engine():
+                # Common native German and English codes in recorded CLI settings.
+                # Keep custom codes editable when switching recognizers.
+                portable = {
+                    "de-DE": "iso:de",
+                    "deu": "iso:de",
+                    "de": "iso:de",
+                    "en-US": "iso:en",
+                    "eng": "iso:en",
+                    "en": "iso:en",
+                }
+                codes = (code.strip() for code in self.languages.value.split(","))
+                self.languages.set_value(", ".join(portable.get(c, c) for c in codes))
+                update_resolution()
+
+            self.engine.on_value_change(change_engine)
             update_resolution()
             self.timeout = ui.number(
                 "Document timeout (seconds)",
@@ -73,6 +99,7 @@ class RecognitionForm:
             return None
         values = {
             "table_mode": self.tables.value,
+            "table_model": self.table_model.value,
             "ocr_engine": self.engine.value,
             "ocr_dpi": self.dpi.value,
             "ocr_languages": [

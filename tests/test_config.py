@@ -20,6 +20,7 @@ ENV_NAMES = (
     "INTEXTUM_OCR_DPI",
     "INTEXTUM_OCR_LANGUAGES",
     "INTEXTUM_TABLE_MODE",
+    "INTEXTUM_TABLE_MODEL",
     "INTEXTUM_DETECT_MARKS",
 )
 
@@ -160,6 +161,7 @@ def test_recognition_settings_use_defaults_file_environment_and_flags(
         "ruled",
     )
     assert defaults.detect_marks is False
+    assert defaults.table_model == "tableformer"
     assert defaults.ocr_dpi == 216
     assert defaults.document_timeout == 180
     (tmp_path / ".env").write_text(
@@ -167,6 +169,7 @@ def test_recognition_settings_use_defaults_file_environment_and_flags(
         "INTEXTUM_OCR_DPI=300\n"
         "INTEXTUM_OCR_LANGUAGES=deu, eng\n"
         "INTEXTUM_TABLE_MODE=predicted\n"
+        "INTEXTUM_TABLE_MODEL=tableformer-v2\n"
         "INTEXTUM_DETECT_MARKS=yes\n"
         "INTEXTUM_DOCUMENT_TIMEOUT=600\n"
     )
@@ -176,6 +179,7 @@ def test_recognition_settings_use_defaults_file_environment_and_flags(
     assert settings.ocr_dpi == 300
     assert settings.ocr_languages == ["deu", "eng"]
     assert settings.table_mode == "predicted"
+    assert settings.table_model == "tableformer-v2"
     assert settings.detect_marks is True
     monkeypatch.setenv("INTEXTUM_TABLE_MODE", "docling")
     monkeypatch.setenv("INTEXTUM_OCR_DPI", "400")
@@ -187,6 +191,7 @@ def test_recognition_settings_use_defaults_file_environment_and_flags(
         ocr_dpi=216,
         ocr_languages=["fra"],
         table_mode="ruled",
+        table_model="tableformer",
         detect_marks=False,
         document_timeout=900,
     )
@@ -195,6 +200,7 @@ def test_recognition_settings_use_defaults_file_environment_and_flags(
     assert settings.ocr_dpi == 216
     assert settings.ocr_languages == ["fra"]
     assert settings.table_mode == "ruled"
+    assert settings.table_model == "tableformer"
     assert settings.detect_marks is False
 
 
@@ -208,9 +214,10 @@ def test_recognition_settings_reject_invalid_document_timeout(tmp_path, raw):
 @pytest.mark.parametrize(
     "line",
     [
-        "INTEXTUM_OCR_ENGINE=easyocr",
+        "INTEXTUM_OCR_ENGINE=unknown",
         "INTEXTUM_OCR_DPI=unknown",
         "INTEXTUM_TABLE_MODE=guess",
+        "INTEXTUM_TABLE_MODEL=guess",
         "INTEXTUM_DETECT_MARKS=maybe",
     ],
 )
@@ -277,6 +284,7 @@ def test_extract_passes_project_settings_to_client_and_pipeline(
         captured["ocr_dpi"] = kwargs["converter"].ocr_dpi
         captured["ocr_languages"] = kwargs["converter"].ocr_languages
         captured["table_mode"] = kwargs["converter"].table_mode
+        captured["table_model"] = kwargs["converter"].table_model
         captured["document_timeout"] = kwargs["converter"].document_timeout
         return Summary()
 
@@ -301,6 +309,8 @@ def test_extract_passes_project_settings_to_client_and_pipeline(
         "deu",
         "--table-mode",
         "docling",
+        "--table-model",
+        "tableformer-v2",
         "--document-timeout",
         "600",
     ]
@@ -318,6 +328,9 @@ def test_extract_passes_project_settings_to_client_and_pipeline(
     assert captured["options"].ocr_languages == ["deu"]
     assert captured["ocr_languages"] == ("deu",)
     assert captured["options"].table_mode == captured["table_mode"] == "docling"
+    assert (
+        captured["options"].table_model == captured["table_model"] == "tableformer-v2"
+    )
     assert captured["options"].document_timeout == captured["document_timeout"] == 600
     assert (
         captured["options"].max_output_tokens == captured["max_output_tokens"] == 8192

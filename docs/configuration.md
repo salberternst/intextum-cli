@@ -40,9 +40,10 @@ Recognition settings for a folder's documents can live in the same file, so
 
 ```dotenv
 INTEXTUM_OCR_ENGINE=tesseract        # --ocr-engine
-INTEXTUM_OCR_DPI=300                 # --ocr-dpi, for tesseract or ocrmac
+INTEXTUM_OCR_DPI=300                 # --ocr-dpi, with an explicit engine
 INTEXTUM_OCR_LANGUAGES=deu,eng       # --ocr-language, comma-separated
 INTEXTUM_TABLE_MODE=ruled            # --table-mode
+INTEXTUM_TABLE_MODEL=tableformer     # --table-model
 INTEXTUM_DETECT_MARKS=true           # --detect-marks
 INTEXTUM_DOCUMENT_TIMEOUT=600        # --document-timeout, seconds per document
 ```
@@ -68,6 +69,7 @@ document processing.
 | `INTEXTUM_OCR_DPI` | `--ocr-dpi` | `216` |
 | `INTEXTUM_OCR_LANGUAGES` | `--ocr-language` (repeatable) | Engine defaults |
 | `INTEXTUM_TABLE_MODE` | `--table-mode` | `ruled` |
+| `INTEXTUM_TABLE_MODEL` | `--table-model` | `tableformer` |
 | `INTEXTUM_DETECT_MARKS` | `--detect-marks`, `--no-detect-marks` | `false` |
 | `INTEXTUM_DOCUMENT_TIMEOUT` | `--document-timeout` | `180` |
 | `INTEXTUM_VERIFIER_MODEL` | `--verifier-model` | Unset; verification disabled |

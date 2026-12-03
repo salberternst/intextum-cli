@@ -177,6 +177,7 @@ def _run_groups(
             ocr_dpi=options.ocr_dpi,
             ocr_languages=options.ocr_languages,
             table_mode=options.table_mode,
+            table_model=options.table_model,
             detect_marks=options.detect_marks,
             document_timeout=options.document_timeout,
         ),

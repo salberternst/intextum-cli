@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .config import DEFAULT_OCR_DPI, RecognitionSettings
+from .config import DEFAULT_OCR_DPI, DEFAULT_TABLE_MODEL, RecognitionSettings
 from .convert import Converter, file_digest
 from .document_cache import DocumentStore
 from .document_model import resolve_evidence
@@ -195,6 +195,7 @@ class Library:
                 ocr_dpi=settings.get("ocr_dpi", DEFAULT_OCR_DPI),
                 ocr_languages=settings.get("ocr_languages", []),
                 table_mode=settings.get("table_mode", "ruled"),
+                table_model=settings.get("table_model", DEFAULT_TABLE_MODEL),
                 detect_marks=settings.get("detect_marks", False),
             )
             key = converter.build_document(path)

@@ -78,10 +78,11 @@ table modes, and mark detection limits.
 | Option | Behavior |
 | --- | --- |
 | `--force-ocr` | OCR every page. |
-| `--ocr-engine auto\|tesseract\|ocrmac` | Docling automatic selection (default), its Tesseract CLI engine, or its Apple Vision engine on macOS; `INTEXTUM_OCR_ENGINE`. |
-| `--ocr-dpi 216\|300\|400` | OCR render resolution. Default 216 DPI. Choose `ocrmac` or `tesseract` for higher resolutions. Also settable with `INTEXTUM_OCR_DPI`. |
-| `--ocr-language LANGUAGE` | Repeat for multiple engine-specific language codes; `INTEXTUM_OCR_LANGUAGES=deu,eng`. |
+| `--ocr-engine auto\|tesseract\|ocrmac\|rapidocr\|easyocr` | Select a local OCR engine. RapidOCR uses PyTorch. The default is Docling automatic selection. Also settable with `INTEXTUM_OCR_ENGINE`. |
+| `--ocr-dpi 216\|300\|400` | OCR render resolution. Default 216 DPI. Choose an explicit engine for higher resolutions. Also settable with `INTEXTUM_OCR_DPI`. |
+| `--ocr-language LANGUAGE` | Use a portable code such as `iso:de` or an engine-specific code. Repeat for multiple languages. RapidOCR uses the first language. Also settable with `INTEXTUM_OCR_LANGUAGES`. |
 | `--table-mode ruled\|docling\|predicted` | Table recognition mode; default: `ruled`; `INTEXTUM_TABLE_MODE`. |
+| `--table-model tableformer\|tableformer-v2` | Choose the model that finds rows, columns and cell boundaries. Defaults to TableFormer V1. Also settable with `INTEXTUM_TABLE_MODEL`. |
 | `--detect-marks`, `--no-detect-marks` | Enable or disable drawn-line tags in ruled forms; default: off; `INTEXTUM_DETECT_MARKS`. |
 
 ### Verifier options

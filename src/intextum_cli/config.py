@@ -15,13 +15,16 @@ if TYPE_CHECKING:
     from .verification import VerifierSettings
 
 DEFAULT_BASE_URL = "http://localhost:11434/v1"
-OcrEngine = Literal["auto", "tesseract", "ocrmac"]
+OcrEngine = Literal["auto", "tesseract", "ocrmac", "rapidocr", "easyocr"]
 OcrDpi = Literal[216, 300, 400]
 TableMode = Literal["ruled", "docling", "predicted"]
+TableModel = Literal["tableformer", "tableformer-v2"]
 OCR_ENGINES = get_args(OcrEngine)
 OCR_DPI_VALUES = get_args(OcrDpi)
 DEFAULT_OCR_DPI: OcrDpi = 216
 TABLE_MODES = get_args(TableMode)
+TABLE_MODELS = get_args(TableModel)
+DEFAULT_TABLE_MODEL: TableModel = "tableformer"
 DEFAULT_DOCUMENT_TIMEOUT = 180.0
 _SWITCHES = {
     **dict.fromkeys(("1", "true", "yes", "on"), True),
@@ -74,6 +77,7 @@ class RecognitionSettings(BaseModel):
     ocr_dpi: OcrDpi = DEFAULT_OCR_DPI
     ocr_languages: list[str] = Field(default_factory=list)
     table_mode: TableMode = "ruled"
+    table_model: TableModel = DEFAULT_TABLE_MODEL
     detect_marks: bool = False
     document_timeout: float = Field(
         default=DEFAULT_DOCUMENT_TIMEOUT, gt=0, allow_inf_nan=False
@@ -85,7 +89,7 @@ def parse_ocr_dpi(value: str | int, engine: str) -> OcrDpi:
     if dpi is None:
         raise ConfigError(f"INTEXTUM_OCR_DPI must be one of {OCR_DPI_VALUES}: {value}")
     if dpi != DEFAULT_OCR_DPI and engine == "auto":
-        raise ConfigError("Select ocrmac or tesseract to use a higher OCR resolution.")
+        raise ConfigError("Select an explicit OCR engine to use a higher resolution.")
     return dpi
 
 
@@ -98,6 +102,7 @@ def load_recognition_settings(
     ocr_dpi: int | None = None,
     ocr_languages: list[str] | None = None,
     table_mode: str | None = None,
+    table_model: str | None = None,
     detect_marks: bool | None = None,
     document_timeout: float | None = None,
 ) -> RecognitionSettings:
@@ -115,6 +120,11 @@ def load_recognition_settings(
     if mode not in TABLE_MODES:
         raise ConfigError(
             f"INTEXTUM_TABLE_MODE must be one of {', '.join(TABLE_MODES)}: {mode}"
+        )
+    model = value("INTEXTUM_TABLE_MODEL", table_model) or DEFAULT_TABLE_MODEL
+    if model not in TABLE_MODELS:
+        raise ConfigError(
+            f"INTEXTUM_TABLE_MODEL must be one of {', '.join(TABLE_MODELS)}: {model}"
         )
     if ocr_languages:
         languages = list(ocr_languages)
@@ -150,6 +160,7 @@ def load_recognition_settings(
         ),
         ocr_languages=languages,
         table_mode=mode,
+        table_model=model,
         detect_marks=_SWITCHES[switch],
         document_timeout=timeout,
     )

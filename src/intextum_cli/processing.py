@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import DEFAULT_DOCUMENT_TIMEOUT, DEFAULT_OCR_DPI
+from .config import DEFAULT_DOCUMENT_TIMEOUT, DEFAULT_OCR_DPI, DEFAULT_TABLE_MODEL
 from .dedupe import Duplicate
 from .groups import Group, scope_resolver
 from .schema import DocumentClass
@@ -34,6 +34,7 @@ class Options:
     # From sources.yaml: {group: {field: [files] | None}}
     overrides: dict[str, dict[str, list[Path] | None]] = field(default_factory=dict)
     ocr_dpi: int = DEFAULT_OCR_DPI
+    table_model: str = DEFAULT_TABLE_MODEL
 
 
 @dataclass

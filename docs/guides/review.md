@@ -163,12 +163,14 @@ including when switching back to an earlier class.
 
 ## Re-extraction settings
 
-Choose **⋮ → Re-extract group…** and adjust the table mode, OCR engine, OCR
+Choose **⋮ → Re-extract group…** and adjust the table model, table mode, OCR engine, OCR
 resolution, languages, full-page OCR, drawn-mark detection, or document timeout.
-To try a denser rendering on every page, select **ocrmac** or **tesseract**,
-check **OCR every page**, and set **OCR resolution** to **300 DPI**. Enter
-language codes for the selected engine, separated by commas. Clear the language
-field to use the engine's defaults. After you click **Re-extract**, a spinner
+For a German scan, try **rapidocr**, **OCR every page**, **300 DPI** and
+`iso:de` under **OCR languages**. To compare how the models group rows and
+columns, keep these settings and **Table mode** = **docling**, and change
+**Table model** from **TableFormer V1** to **TableFormer V2**. To compare OCR,
+keep the table settings and switch to **easyocr**. Clear the language field
+to use an engine's defaults. After you click **Re-extract**, a spinner
 next to the group name stays visible until extraction and any configured
 verification finish. The outcome stays on screen until you click **OK**.
 See [Document conversion](conversion.md) for table modes and engine requirements.

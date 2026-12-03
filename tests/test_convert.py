@@ -51,6 +51,7 @@ def test_ocr_engine_and_languages_have_separate_persistent_caches(tmp_path):
         Converter(store, table_mode="docling"),
         Converter(store, table_mode="predicted"),
         Converter(store, detect_marks=True),
+        Converter(store, table_model="tableformer-v2"),
         Converter(store, ocr_engine="tesseract", ocr_languages=["deu"], ocr_dpi=300),
     ]
     results = [converter.convert(path) for converter in converters]
@@ -58,6 +59,11 @@ def test_ocr_engine_and_languages_have_separate_persistent_caches(tmp_path):
     record = store.cache.conversion(results[1].conversion_key)
     assert record.settings["ocr_engine"] == "tesseract"
     assert "ocr_dpi" not in record.settings  # Keep existing default-resolution keys.
+    assert "table_model" not in record.settings
+    assert (
+        store.cache.conversion(results[-2].conversion_key).settings["table_model"]
+        == "tableformer-v2"
+    )
     assert store.cache.conversion(results[-1].conversion_key).settings["ocr_dpi"] == 300
     assert record.settings["ocr_languages"] == ["deu"]
     assert record.settings["table_mode"] == "ruled"
@@ -78,7 +84,7 @@ def test_ocrmac_engine_reaches_docling_and_changes_the_cache_key(tmp_path):
     assert converter.cache_key(path) != Converter().cache_key(path)
 
 
-@pytest.mark.parametrize("engine", ["ocrmac", "tesseract"])
+@pytest.mark.parametrize("engine", ["ocrmac", "tesseract", "rapidocr", "easyocr"])
 @pytest.mark.parametrize("dpi", [216, 300, 400])
 def test_ocr_resolution_reaches_the_ocr_stage(engine, dpi):
     from docling.datamodel.base_models import InputFormat
@@ -86,12 +92,16 @@ def test_ocr_resolution_reaches_the_ocr_stage(engine, dpi):
     docling = Converter(ocr_engine=engine, ocr_dpi=dpi)._build_docling(force_ocr=True)
     for kind in (InputFormat.PDF, InputFormat.IMAGE):
         options = docling.format_to_options[kind].pipeline_options
+        if engine in ("rapidocr", "easyocr"):
+            assert options.ocr_options.kind == engine
+        if engine == "rapidocr":
+            assert options.ocr_options.backend == "torch"
         assert options.ocr_options.scale == pytest.approx(dpi / 72)
         assert options.images_scale == 1
 
 
 def test_higher_resolution_requires_an_explicit_engine():
-    with pytest.raises(ValueError, match="ocrmac or tesseract"):
+    with pytest.raises(ValueError, match="explicit OCR engine"):
         Converter(ocr_dpi=300)
 
 
@@ -111,12 +121,23 @@ def test_document_timeout_reaches_docling_without_changing_the_cache_key(tmp_pat
 @pytest.mark.parametrize(
     "mode,matching", [("ruled", True), ("docling", True), ("predicted", False)]
 )
-def test_table_mode_selects_docling_cell_matching(mode, matching):
+@pytest.mark.parametrize(
+    "model,kind",
+    [
+        ("tableformer", "docling_tableformer"),
+        ("tableformer-v2", "docling_tableformer_v2"),
+    ],
+)
+def test_table_mode_selects_docling_cell_matching(mode, matching, model, kind):
     from docling.datamodel.base_models import InputFormat
 
-    docling = Converter(table_mode=mode)._build_docling(force_ocr=False)
-    options = docling.format_to_options[InputFormat.PDF].pipeline_options
-    assert options.table_structure_options.do_cell_matching is matching
+    docling = Converter(table_mode=mode, table_model=model)._build_docling(
+        force_ocr=False
+    )
+    for fmt in (InputFormat.PDF, InputFormat.IMAGE):
+        options = docling.format_to_options[fmt].pipeline_options
+        assert options.table_structure_options.kind == kind
+        assert options.table_structure_options.do_cell_matching is matching
 
 
 @pytest.mark.parametrize("mode,reconstructed", [("ruled", 1), ("predicted", 0)])
@@ -222,6 +243,7 @@ def test_convert_command_passes_ocr_settings(tmp_path, monkeypatch, capsys):
             dpi=self.ocr_dpi,
             languages=self.ocr_languages,
             tables=self.table_mode,
+            table_model=self.table_model,
             marks=self.detect_marks,
         )
         return ConvertedFile(path.name, ["Readable source text"])
@@ -243,6 +265,8 @@ def test_convert_command_passes_ocr_settings(tmp_path, monkeypatch, capsys):
                 "eng",
                 "--table-mode",
                 "predicted",
+                "--table-model",
+                "tableformer-v2",
                 "--detect-marks",
             ]
         )
@@ -254,6 +278,7 @@ def test_convert_command_passes_ocr_settings(tmp_path, monkeypatch, capsys):
         "dpi": 400,
         "languages": ("deu", "eng"),
         "tables": "predicted",
+        "table_model": "tableformer-v2",
         "marks": True,
     }
     assert "Readable source text" in capsys.readouterr().out
