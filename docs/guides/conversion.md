@@ -84,6 +84,14 @@ same OCR settings so that ruled-form reconstruction does not replace their
 tables. Set `INTEXTUM_TABLE_MODEL` and `INTEXTUM_TABLE_MODE` in the folder's
 `.env` to reuse a combination. [TableFormer V2 model card](https://huggingface.co/docling-project/TableFormerV2)
 
+For IBM Granite Vision 4.1 4B, use `--table-model granite-vision-4.1-4b`
+with `--table-mode docling`. Granite reads each detected table image and
+generates the cell contents along with the rows and columns. With Granite,
+`predicted` produces the same cells as `docling`. Use `ruled` if you also
+want ruled-form reconstruction. The page OCR engine remains selectable.
+Docling downloads the weights on first use and runs this table model locally
+on CPU on macOS. [IBM Granite Vision model card](https://huggingface.co/ibm-granite/granite-vision-4.1-4b)
+
 ## Detecting drawn marks
 
 `--detect-marks` tags text inside large ruled forms that a line underlines,

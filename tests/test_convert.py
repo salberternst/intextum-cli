@@ -140,6 +140,19 @@ def test_table_mode_selects_docling_cell_matching(mode, matching, model, kind):
         assert options.table_structure_options.do_cell_matching is matching
 
 
+@pytest.mark.parametrize("mode", ["docling", "ruled", "predicted"])
+def test_granite_recognizes_tables_alongside_the_selected_ocr(mode):
+    from docling.datamodel.base_models import InputFormat
+
+    docling = Converter(
+        table_model="granite-vision-4.1-4b", table_mode=mode, ocr_engine="rapidocr"
+    )._build_docling(force_ocr=True)
+    for fmt in (InputFormat.PDF, InputFormat.IMAGE):
+        options = docling.format_to_options[fmt].pipeline_options
+        assert options.table_structure_options.kind == "granite_vision_table"
+        assert options.ocr_options.kind == "rapidocr"
+
+
 @pytest.mark.parametrize("mode,reconstructed", [("ruled", 1), ("predicted", 0)])
 def test_only_ruled_table_mode_reconstructs_ruled_forms(
     tmp_path, monkeypatch, mode, reconstructed

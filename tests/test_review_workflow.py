@@ -819,6 +819,9 @@ def test_viewer_reextracts_current_list_skipping_reviewed(workspace):
             await user.should_see("2 result(s) from 3 listed document(s).")
             user.find("Skip reviewed results").click()
             user.find("Recognition settings").click()
+            user.find("Table model").click()
+            user.find("IBM Granite Vision 4.1 4B").click()
+            await user.should_see("Choose docling to keep Granite")
             user.find("OCR every page").click()
             with user:
                 start = {
@@ -840,9 +843,11 @@ def test_viewer_reextracts_current_list_skipping_reviewed(workspace):
     finally:
         with nicegui_reset_globals():
             pass
-    assert calls == [(["bundle"], {"force_ocr": True})]
+    assert calls == [
+        (["bundle"], {"force_ocr": True, "table_model": "granite-vision-4.1-4b"})
+    ]
     source = lib.store.results.source("bundle", "main.txt")
-    assert (
-        lib.store.cache.conversion(source["conversion_key"]).settings["ocr"] == "force"
-    )
+    settings = lib.store.cache.conversion(source["conversion_key"]).settings
+    assert settings["ocr"] == "force"
+    assert settings["table_model"] == "granite-vision-4.1-4b"
     assert lib.result("other")["review"]["state"] == "reviewed"

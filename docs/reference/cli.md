@@ -82,7 +82,7 @@ table modes, and mark detection limits.
 | `--ocr-dpi 216\|300\|400` | OCR render resolution. Default 216 DPI. Choose an explicit engine for higher resolutions. Also settable with `INTEXTUM_OCR_DPI`. |
 | `--ocr-language LANGUAGE` | Use a portable code such as `iso:de` or an engine-specific code. Repeat for multiple languages. RapidOCR uses the first language. Also settable with `INTEXTUM_OCR_LANGUAGES`. |
 | `--table-mode ruled\|docling\|predicted` | Table recognition mode; default: `ruled`; `INTEXTUM_TABLE_MODE`. |
-| `--table-model tableformer\|tableformer-v2` | Choose the model that finds rows, columns and cell boundaries. Defaults to TableFormer V1. Also settable with `INTEXTUM_TABLE_MODEL`. |
+| `--table-model tableformer\|tableformer-v2\|granite-vision-4.1-4b` | Choose the model for recognizing tables. Defaults to TableFormer V1. Also settable with `INTEXTUM_TABLE_MODEL`. |
 | `--detect-marks`, `--no-detect-marks` | Enable or disable drawn-line tags in ruled forms; default: off; `INTEXTUM_DETECT_MARKS`. |
 
 ### Verifier options

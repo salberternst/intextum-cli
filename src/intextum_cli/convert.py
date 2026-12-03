@@ -260,7 +260,18 @@ class Converter:
             options.ocr_options.lang = list(self.ocr_languages)
         options.ocr_options.force_full_page_ocr = force_ocr
         matching = self.table_mode != "predicted"
-        if self.table_model == "tableformer-v2":
+        if self.table_model == "granite-vision-4.1-4b":
+            try:
+                from docling.datamodel.pipeline_options import (
+                    GraniteVisionTableStructureOptions,
+                )
+            except ImportError as exc:
+                raise ValueError(
+                    "Upgrade Docling to use Granite Vision 4.1 4B."
+                ) from exc
+            # Granite generates cell text and structure together from the table image.
+            options.table_structure_options = GraniteVisionTableStructureOptions()
+        elif self.table_model == "tableformer-v2":
             try:
                 from docling.datamodel.pipeline_options import TableStructureV2Options
             except ImportError as exc:

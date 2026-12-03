@@ -34,7 +34,11 @@ class RecognitionForm:
                 .mark("table-mode")
             )
             self.table_model = ui.select(
-                {"tableformer": "TableFormer V1", "tableformer-v2": "TableFormer V2"},
+                {
+                    "tableformer": "TableFormer V1",
+                    "tableformer-v2": "TableFormer V2",
+                    "granite-vision-4.1-4b": "IBM Granite Vision 4.1 4B",
+                },
                 label="Table model",
                 value=self.recorded.table_model,
             ).props("outlined dense")
@@ -89,6 +93,12 @@ class RecognitionForm:
                     )
                 },
             ).props("outlined dense")
+        ui.label(
+            "Choose docling to keep Granite’s table cells. "
+            "The first run downloads the model weights."
+        ).classes("text-sm muted").bind_visibility_from(
+            self.table_model, "value", lambda value: value == "granite-vision-4.1-4b"
+        )
         self.force = ui.checkbox("OCR every page", value=self.recorded.force_ocr)
         self.marks = ui.checkbox(
             "Detect drawn marks in ruled forms", value=self.recorded.detect_marks
