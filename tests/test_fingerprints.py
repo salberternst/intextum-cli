@@ -73,6 +73,16 @@ def test_ocr_settings_invalidate_extraction(tmp_path, settings):
     )
 
 
+def test_ocr_resolution_invalidates_extraction(tmp_path):
+    path = tmp_path / "example.pdf"
+    path.write_bytes(b"Example")
+    group = Group("Example", tmp_path, [path])
+    options = Options(classes=[], model="test", ocr_engine="ocrmac")
+    initial = fingerprints.fingerprint(group, options)
+    options.ocr_dpi = 300
+    assert fingerprints.fingerprint(group, options) != initial
+
+
 def test_from_path_fingerprint_follows_captured_values_not_location(tmp_path):
     options = Options(
         classes=[

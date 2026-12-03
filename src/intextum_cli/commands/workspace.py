@@ -103,6 +103,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
             env_file=args.env_file,
             force_ocr=args.force_ocr,
             ocr_engine=args.ocr_engine,
+            ocr_dpi=args.ocr_dpi,
             ocr_languages=args.ocr_languages,
             table_mode=args.table_mode,
             detect_marks=args.detect_marks,

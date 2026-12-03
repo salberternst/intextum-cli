@@ -164,7 +164,9 @@ including when switching back to an earlier class.
 ## Re-extraction settings
 
 Choose **⋮ → Re-extract group…** and adjust the table mode, OCR engine, OCR
-languages, full-page OCR, drawn-mark detection, or document timeout. Enter
+resolution, languages, full-page OCR, drawn-mark detection, or document timeout.
+To try a denser rendering on every page, select **ocrmac** or **tesseract**,
+check **OCR every page**, and set **OCR resolution** to **300 DPI**. Enter
 language codes for the selected engine, separated by commas. Clear the language
 field to use the engine's defaults. After you click **Re-extract**, a spinner
 next to the group name stays visible until extraction and any configured

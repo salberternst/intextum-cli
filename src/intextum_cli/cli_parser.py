@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 
 from . import __version__
-from .config import OCR_ENGINES, TABLE_MODES
+from .config import OCR_DPI_VALUES, OCR_ENGINES, TABLE_MODES
 
 
 def _add_ocr_args(parser: argparse.ArgumentParser) -> None:
@@ -17,6 +17,13 @@ def _add_ocr_args(parser: argparse.ArgumentParser) -> None:
         choices=OCR_ENGINES,
         help="OCR engine (INTEXTUM_OCR_ENGINE in environment or .env; "
         "default: Docling automatic selection)",
+    )
+    group.add_argument(
+        "--ocr-dpi",
+        type=int,
+        choices=OCR_DPI_VALUES,
+        help="OCR render resolution for ocrmac or tesseract "
+        "(INTEXTUM_OCR_DPI in environment or .env; default: 216)",
     )
     group.add_argument(
         "--ocr-language",

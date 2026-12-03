@@ -10,7 +10,13 @@ import threading
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .config import DEFAULT_DOCUMENT_TIMEOUT, OCR_ENGINES, TABLE_MODES
+from .config import (
+    DEFAULT_DOCUMENT_TIMEOUT,
+    DEFAULT_OCR_DPI,
+    OCR_ENGINES,
+    TABLE_MODES,
+    parse_ocr_dpi,
+)
 from .conversion_marks import mark_cancellations
 from .conversion_readers import read_csv_text, read_msg_text
 from .conversion_recovery import restore_recognized_text
@@ -172,6 +178,7 @@ class Converter:
         *,
         force_ocr: bool = False,
         ocr_engine: str = "auto",
+        ocr_dpi: int = DEFAULT_OCR_DPI,
         ocr_languages: list[str] | tuple[str, ...] = (),
         table_mode: str = "ruled",
         detect_marks: bool = False,
@@ -184,6 +191,7 @@ class Converter:
         self.store = store
         self.force_ocr = force_ocr
         self.ocr_engine = ocr_engine
+        self.ocr_dpi = parse_ocr_dpi(ocr_dpi, ocr_engine)
         self.ocr_languages = tuple(ocr_languages)
         self.table_mode = table_mode
         self.detect_marks = detect_marks
@@ -230,6 +238,11 @@ class Converter:
             options.ocr_options = TesseractCliOcrOptions()
         elif self.ocr_engine == "ocrmac":
             options.ocr_options = OcrMacOptions()
+        if self.ocr_dpi != DEFAULT_OCR_DPI:
+            if not hasattr(options.ocr_options, "scale"):
+                raise ValueError("Upgrade Docling to use a higher OCR resolution.")
+            # PDF page coordinates are in points (72 per inch).
+            options.ocr_options.scale = self.ocr_dpi / 72
         if self.ocr_languages:
             options.ocr_options.lang = list(self.ocr_languages)
         options.ocr_options.force_full_page_ocr = force_ocr
@@ -252,6 +265,7 @@ class Converter:
             path.suffix,
             self.force_ocr,
             ocr_engine=self.ocr_engine,
+            ocr_dpi=self.ocr_dpi,
             ocr_languages=self.ocr_languages,
             table_mode=self.table_mode,
             detect_marks=self.detect_marks,
@@ -307,6 +321,7 @@ class Converter:
                 force_ocr=self.force_ocr,
                 suffix=path.suffix.lower(),
                 ocr_engine=self.ocr_engine,
+                ocr_dpi=self.ocr_dpi,
                 ocr_languages=self.ocr_languages,
                 table_mode=self.table_mode,
                 detect_marks=self.detect_marks,
@@ -379,6 +394,7 @@ class Converter:
                     path.suffix,
                     self.force_ocr,
                     ocr_engine=self.ocr_engine,
+                    ocr_dpi=self.ocr_dpi,
                     ocr_languages=self.ocr_languages,
                     table_mode=self.table_mode,
                     detect_marks=self.detect_marks,

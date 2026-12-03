@@ -40,7 +40,18 @@ them, for example `--ocr-engine ocrmac --ocr-language de-DE`.
 codes follow the selected engine. Without these options, Docling chooses its OCR
 engine and default languages.
 
-Engine, language, table mode, and mark-detection changes invalidate conversion
+For small print, try `--ocr-dpi 300` with `ocrmac` or `tesseract`. This renders
+the page at 300 DPI before recognition. The default is 216 DPI. Try 400 DPI
+if the original has fine detail and 300 DPI still misses characters. Higher
+resolutions use more memory and can take longer. Enlarging a blurry scan can
+also enlarge its artifacts. Compare the recognized source text for a known
+word or number before applying the setting to a batch.
+
+Resolution applies wherever OCR runs, including with `--force-ocr`. The
+`ocrmac` engine already uses Apple Vision's accurate recognition mode. Choose
+an explicit engine to set the resolution. [Docling OCR options](https://docling-project.github.io/docling/reference/pipeline_options/#docling.datamodel.pipeline_options.OcrOptions)
+
+Engine, resolution, language, table mode, and mark-detection changes invalidate conversion
 and extraction caches. The viewer lets you change recognition settings for a
 single [re-extraction](review.md#re-extraction-settings). Rebuilding a document
 view uses the OCR and table settings of its cached conversion.

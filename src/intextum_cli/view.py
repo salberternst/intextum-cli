@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .config import RecognitionSettings
+from .config import DEFAULT_OCR_DPI, RecognitionSettings
 from .convert import Converter, file_digest
 from .document_cache import DocumentStore
 from .document_model import resolve_evidence
@@ -192,6 +192,7 @@ class Library:
                 self.store,
                 force_ocr=force_ocr,
                 ocr_engine=settings.get("ocr_engine", "auto"),
+                ocr_dpi=settings.get("ocr_dpi", DEFAULT_OCR_DPI),
                 ocr_languages=settings.get("ocr_languages", []),
                 table_mode=settings.get("table_mode", "ruled"),
                 detect_marks=settings.get("detect_marks", False),

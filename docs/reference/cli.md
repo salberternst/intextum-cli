@@ -79,6 +79,7 @@ table modes, and mark detection limits.
 | --- | --- |
 | `--force-ocr` | OCR every page. |
 | `--ocr-engine auto\|tesseract\|ocrmac` | Docling automatic selection (default), its Tesseract CLI engine, or its Apple Vision engine on macOS; `INTEXTUM_OCR_ENGINE`. |
+| `--ocr-dpi 216\|300\|400` | OCR render resolution. Default 216 DPI. Choose `ocrmac` or `tesseract` for higher resolutions. Also settable with `INTEXTUM_OCR_DPI`. |
 | `--ocr-language LANGUAGE` | Repeat for multiple engine-specific language codes; `INTEXTUM_OCR_LANGUAGES=deu,eng`. |
 | `--table-mode ruled\|docling\|predicted` | Table recognition mode; default: `ruled`; `INTEXTUM_TABLE_MODE`. |
 | `--detect-marks`, `--no-detect-marks` | Enable or disable drawn-line tags in ruled forms; default: off; `INTEXTUM_DETECT_MARKS`. |

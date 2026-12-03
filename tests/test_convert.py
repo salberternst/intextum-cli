@@ -51,11 +51,14 @@ def test_ocr_engine_and_languages_have_separate_persistent_caches(tmp_path):
         Converter(store, table_mode="docling"),
         Converter(store, table_mode="predicted"),
         Converter(store, detect_marks=True),
+        Converter(store, ocr_engine="tesseract", ocr_languages=["deu"], ocr_dpi=300),
     ]
     results = [converter.convert(path) for converter in converters]
-    assert len({result.conversion_key for result in results}) == 6
+    assert len({result.conversion_key for result in results}) == len(converters)
     record = store.cache.conversion(results[1].conversion_key)
     assert record.settings["ocr_engine"] == "tesseract"
+    assert "ocr_dpi" not in record.settings  # Keep existing default-resolution keys.
+    assert store.cache.conversion(results[-1].conversion_key).settings["ocr_dpi"] == 300
     assert record.settings["ocr_languages"] == ["deu"]
     assert record.settings["table_mode"] == "ruled"
     record = store.cache.conversion(results[4].conversion_key)
@@ -73,6 +76,23 @@ def test_ocrmac_engine_reaches_docling_and_changes_the_cache_key(tmp_path):
     path = tmp_path / "scan.pdf"
     path.write_bytes(b"x")
     assert converter.cache_key(path) != Converter().cache_key(path)
+
+
+@pytest.mark.parametrize("engine", ["ocrmac", "tesseract"])
+@pytest.mark.parametrize("dpi", [216, 300, 400])
+def test_ocr_resolution_reaches_the_ocr_stage(engine, dpi):
+    from docling.datamodel.base_models import InputFormat
+
+    docling = Converter(ocr_engine=engine, ocr_dpi=dpi)._build_docling(force_ocr=True)
+    for kind in (InputFormat.PDF, InputFormat.IMAGE):
+        options = docling.format_to_options[kind].pipeline_options
+        assert options.ocr_options.scale == pytest.approx(dpi / 72)
+        assert options.images_scale == 1
+
+
+def test_higher_resolution_requires_an_explicit_engine():
+    with pytest.raises(ValueError, match="ocrmac or tesseract"):
+        Converter(ocr_dpi=300)
 
 
 def test_document_timeout_reaches_docling_without_changing_the_cache_key(tmp_path):
@@ -199,6 +219,7 @@ def test_convert_command_passes_ocr_settings(tmp_path, monkeypatch, capsys):
         settings.update(
             force=self.force_ocr,
             engine=self.ocr_engine,
+            dpi=self.ocr_dpi,
             languages=self.ocr_languages,
             tables=self.table_mode,
             marks=self.detect_marks,
@@ -214,6 +235,8 @@ def test_convert_command_passes_ocr_settings(tmp_path, monkeypatch, capsys):
                 "--force-ocr",
                 "--ocr-engine",
                 "tesseract",
+                "--ocr-dpi",
+                "400",
                 "--ocr-language",
                 "deu",
                 "--ocr-language",
@@ -228,6 +251,7 @@ def test_convert_command_passes_ocr_settings(tmp_path, monkeypatch, capsys):
     assert settings == {
         "force": True,
         "engine": "tesseract",
+        "dpi": 400,
         "languages": ("deu", "eng"),
         "tables": "predicted",
         "marks": True,

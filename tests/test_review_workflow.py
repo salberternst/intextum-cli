@@ -357,6 +357,7 @@ def test_recognition_overrides_apply_only_to_the_requested_run(workspace, monkey
     monkeypatch.setattr(Converter, "convert", capture)
     recognition = RecognitionSettings(
         table_mode="predicted",
+        ocr_dpi=400,
         ocr_languages=[],
         force_ocr=False,
         detect_marks=False,
@@ -372,6 +373,7 @@ def test_recognition_overrides_apply_only_to_the_requested_run(workspace, monkey
     assert source["view_key"] == source["conversion_key"]
     assert record.settings["table_mode"] == "predicted"
     assert record.settings["ocr_engine"] == "tesseract"
+    assert record.settings["ocr_dpi"] == 400
     assert record.settings["ocr_languages"] == []
     assert record.settings["ocr"] == "auto"
     assert record.settings["detect_marks"] is False
@@ -552,7 +554,9 @@ def test_group_recognition_dialog_prefills_settings_and_runs_on_submit(workspace
     from intextum_cli.review_ui import ReviewWorkspace
 
     lib, llm, extract = workspace
-    extract(table_mode="docling", ocr_engine="tesseract", ocr_languages=["eng"])
+    extract(
+        table_mode="docling", ocr_engine="tesseract", ocr_languages=["eng"], ocr_dpi=300
+    )
     before = len(llm.calls)
     original = lib.result("bundle")
     finish = Event()
@@ -575,6 +579,7 @@ def test_group_recognition_dialog_prefills_settings_and_runs_on_submit(workspace
             await user.should_see("Re-extract bundle")
             assert next(iter(user.find("Table mode").elements)).value == "docling"
             assert next(iter(user.find("OCR engine").elements)).value == "tesseract"
+            assert next(iter(user.find("OCR resolution").elements)).value == 300
             assert next(iter(user.find("OCR languages").elements)).value == "eng"
             user.find("OCR every page").click()
             user.find("Cancel").click()
@@ -585,7 +590,14 @@ def test_group_recognition_dialog_prefills_settings_and_runs_on_submit(workspace
             user.find("predicted").click()
             user.find("OCR engine").click()
             user.find("auto").click()
-            user.find("OCR languages").clear().type("deu, eng")
+            (resolution,) = user.find("OCR resolution").elements
+            assert not resolution.enabled and resolution.value == 216
+            user.find("OCR engine").click()
+            user.find("ocrmac").click()
+            user.find("OCR resolution").click()
+            user.find("400 DPI").click()
+            user.find("OCR every page").click()
+            user.find("OCR languages").clear().type("de-DE, en-US")
             user.find("Document timeout (seconds)").clear()
             user.find(kind=ui.button, content="Re-extract").click()
             await user.should_see("Re-extract bundle")
@@ -611,9 +623,10 @@ def test_group_recognition_dialog_prefills_settings_and_runs_on_submit(workspace
     source = lib.store.results.source("bundle", "main.txt")
     settings = lib.store.cache.conversion(source["conversion_key"]).settings
     assert settings["table_mode"] == "predicted"
-    assert settings["ocr_engine"] == "auto"
-    assert settings["ocr_languages"] == ["deu", "eng"]
-    assert settings["ocr"] == "auto"
+    assert settings["ocr_engine"] == "ocrmac"
+    assert settings["ocr_dpi"] == 400
+    assert settings["ocr_languages"] == ["de-DE", "en-US"]
+    assert settings["ocr"] == "force"
 
 
 def test_review_queue_advances_to_next_document_and_keeps_note(workspace):

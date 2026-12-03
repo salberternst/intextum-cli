@@ -17,6 +17,7 @@ ENV_NAMES = (
     "INTEXTUM_MODEL",
     "OPENAI_API_KEY",
     "INTEXTUM_OCR_ENGINE",
+    "INTEXTUM_OCR_DPI",
     "INTEXTUM_OCR_LANGUAGES",
     "INTEXTUM_TABLE_MODE",
     "INTEXTUM_DETECT_MARKS",
@@ -159,9 +160,11 @@ def test_recognition_settings_use_defaults_file_environment_and_flags(
         "ruled",
     )
     assert defaults.detect_marks is False
+    assert defaults.ocr_dpi == 216
     assert defaults.document_timeout == 180
     (tmp_path / ".env").write_text(
         "INTEXTUM_OCR_ENGINE=tesseract\n"
+        "INTEXTUM_OCR_DPI=300\n"
         "INTEXTUM_OCR_LANGUAGES=deu, eng\n"
         "INTEXTUM_TABLE_MODE=predicted\n"
         "INTEXTUM_DETECT_MARKS=yes\n"
@@ -170,14 +173,18 @@ def test_recognition_settings_use_defaults_file_environment_and_flags(
     settings = load_recognition_settings(tmp_path)
     assert settings.document_timeout == 600
     assert settings.ocr_engine == "tesseract"
+    assert settings.ocr_dpi == 300
     assert settings.ocr_languages == ["deu", "eng"]
     assert settings.table_mode == "predicted"
     assert settings.detect_marks is True
     monkeypatch.setenv("INTEXTUM_TABLE_MODE", "docling")
+    monkeypatch.setenv("INTEXTUM_OCR_DPI", "400")
+    assert load_recognition_settings(tmp_path).ocr_dpi == 400
     assert load_recognition_settings(tmp_path).table_mode == "docling"
     settings = load_recognition_settings(
         tmp_path,
         ocr_engine="auto",
+        ocr_dpi=216,
         ocr_languages=["fra"],
         table_mode="ruled",
         detect_marks=False,
@@ -185,6 +192,7 @@ def test_recognition_settings_use_defaults_file_environment_and_flags(
     )
     assert settings.document_timeout == 900
     assert settings.ocr_engine == "auto"
+    assert settings.ocr_dpi == 216
     assert settings.ocr_languages == ["fra"]
     assert settings.table_mode == "ruled"
     assert settings.detect_marks is False
@@ -201,6 +209,7 @@ def test_recognition_settings_reject_invalid_document_timeout(tmp_path, raw):
     "line",
     [
         "INTEXTUM_OCR_ENGINE=easyocr",
+        "INTEXTUM_OCR_DPI=unknown",
         "INTEXTUM_TABLE_MODE=guess",
         "INTEXTUM_DETECT_MARKS=maybe",
     ],
@@ -265,6 +274,7 @@ def test_extract_passes_project_settings_to_client_and_pipeline(
     def run(groups, **kwargs):
         captured["options"] = kwargs["options"]
         captured["ocr_engine"] = kwargs["converter"].ocr_engine
+        captured["ocr_dpi"] = kwargs["converter"].ocr_dpi
         captured["ocr_languages"] = kwargs["converter"].ocr_languages
         captured["table_mode"] = kwargs["converter"].table_mode
         captured["document_timeout"] = kwargs["converter"].document_timeout
@@ -285,6 +295,8 @@ def test_extract_passes_project_settings_to_client_and_pipeline(
         "8192",
         "--ocr-engine",
         "tesseract",
+        "--ocr-dpi",
+        "300",
         "--ocr-language",
         "deu",
         "--table-mode",
@@ -302,6 +314,7 @@ def test_extract_passes_project_settings_to_client_and_pipeline(
     assert captured["options"].model == "project-model"
     assert captured["options"].thinking == captured["thinking"] is True
     assert captured["options"].ocr_engine == captured["ocr_engine"] == "tesseract"
+    assert captured["options"].ocr_dpi == captured["ocr_dpi"] == 300
     assert captured["options"].ocr_languages == ["deu"]
     assert captured["ocr_languages"] == ("deu",)
     assert captured["options"].table_mode == captured["table_mode"] == "docling"

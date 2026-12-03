@@ -40,6 +40,7 @@ Recognition settings for a folder's documents can live in the same file, so
 
 ```dotenv
 INTEXTUM_OCR_ENGINE=tesseract        # --ocr-engine
+INTEXTUM_OCR_DPI=300                 # --ocr-dpi, for tesseract or ocrmac
 INTEXTUM_OCR_LANGUAGES=deu,eng       # --ocr-language, comma-separated
 INTEXTUM_TABLE_MODE=ruled            # --table-mode
 INTEXTUM_DETECT_MARKS=true           # --detect-marks
@@ -64,6 +65,7 @@ document processing.
 | `INTEXTUM_MODEL` | `--model` | Must be set when a model call is needed |
 | `OPENAI_API_KEY` | `--api-key` | Unset |
 | `INTEXTUM_OCR_ENGINE` | `--ocr-engine` | `auto` |
+| `INTEXTUM_OCR_DPI` | `--ocr-dpi` | `216` |
 | `INTEXTUM_OCR_LANGUAGES` | `--ocr-language` (repeatable) | Engine defaults |
 | `INTEXTUM_TABLE_MODE` | `--table-mode` | `ruled` |
 | `INTEXTUM_DETECT_MARKS` | `--detect-marks`, `--no-detect-marks` | `false` |

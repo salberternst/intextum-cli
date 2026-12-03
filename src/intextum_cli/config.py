@@ -16,8 +16,11 @@ if TYPE_CHECKING:
 
 DEFAULT_BASE_URL = "http://localhost:11434/v1"
 OcrEngine = Literal["auto", "tesseract", "ocrmac"]
+OcrDpi = Literal[216, 300, 400]
 TableMode = Literal["ruled", "docling", "predicted"]
 OCR_ENGINES = get_args(OcrEngine)
+OCR_DPI_VALUES = get_args(OcrDpi)
+DEFAULT_OCR_DPI: OcrDpi = 216
 TABLE_MODES = get_args(TableMode)
 DEFAULT_DOCUMENT_TIMEOUT = 180.0
 _SWITCHES = {
@@ -68,6 +71,7 @@ class RecognitionSettings(BaseModel):
 
     force_ocr: bool = False
     ocr_engine: OcrEngine = "auto"
+    ocr_dpi: OcrDpi = DEFAULT_OCR_DPI
     ocr_languages: list[str] = Field(default_factory=list)
     table_mode: TableMode = "ruled"
     detect_marks: bool = False
@@ -76,12 +80,22 @@ class RecognitionSettings(BaseModel):
     )
 
 
+def parse_ocr_dpi(value: str | int, engine: str) -> OcrDpi:
+    dpi = {str(n): n for n in OCR_DPI_VALUES}.get(str(value))
+    if dpi is None:
+        raise ConfigError(f"INTEXTUM_OCR_DPI must be one of {OCR_DPI_VALUES}: {value}")
+    if dpi != DEFAULT_OCR_DPI and engine == "auto":
+        raise ConfigError("Select ocrmac or tesseract to use a higher OCR resolution.")
+    return dpi
+
+
 def load_recognition_settings(
     input_dir: Path,
     *,
     env_file: Path | None = None,
     force_ocr: bool = False,
     ocr_engine: str | None = None,
+    ocr_dpi: int | None = None,
     ocr_languages: list[str] | None = None,
     table_mode: str | None = None,
     detect_marks: bool | None = None,
@@ -129,6 +143,11 @@ def load_recognition_settings(
     return RecognitionSettings(
         force_ocr=force_ocr,
         ocr_engine=engine,
+        ocr_dpi=parse_ocr_dpi(
+            value("INTEXTUM_OCR_DPI", None if ocr_dpi is None else str(ocr_dpi))
+            or DEFAULT_OCR_DPI,
+            engine,
+        ),
         ocr_languages=languages,
         table_mode=mode,
         detect_marks=_SWITCHES[switch],

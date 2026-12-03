@@ -93,6 +93,7 @@ def fingerprint(
                 p.suffix,
                 options.force_ocr,
                 ocr_engine=options.ocr_engine,
+                ocr_dpi=options.ocr_dpi,
                 ocr_languages=options.ocr_languages,
                 table_mode=options.table_mode,
                 detect_marks=options.detect_marks,

@@ -6,7 +6,13 @@ import math
 
 from nicegui import ui
 
-from .config import OCR_ENGINES, TABLE_MODES, RecognitionSettings
+from .config import (
+    DEFAULT_OCR_DPI,
+    OCR_DPI_VALUES,
+    OCR_ENGINES,
+    TABLE_MODES,
+    RecognitionSettings,
+)
 from .reextraction import recorded_recognition
 from .view import Library
 
@@ -29,6 +35,25 @@ class RecognitionForm:
                 value=", ".join(self.recorded.ocr_languages),
                 placeholder="Engine defaults",
             ).props('outlined dense hint="Comma-separated language codes"')
+            self.dpi = ui.select(
+                {dpi: f"{dpi} DPI" for dpi in OCR_DPI_VALUES},
+                label="OCR resolution",
+                value=self.recorded.ocr_dpi,
+            ).props("outlined dense")
+
+            def update_resolution():
+                automatic = self.engine.value == "auto"
+                if automatic:
+                    self.dpi.set_value(DEFAULT_OCR_DPI)
+                self.dpi.set_enabled(not automatic)
+                self.dpi.props["hint"] = (
+                    "Choose ocrmac or tesseract to adjust DPI"
+                    if automatic
+                    else "Higher DPI takes more time and memory"
+                )
+
+            self.engine.on_value_change(update_resolution)
+            update_resolution()
             self.timeout = ui.number(
                 "Document timeout (seconds)",
                 value=self.recorded.document_timeout,
@@ -49,6 +74,7 @@ class RecognitionForm:
         values = {
             "table_mode": self.tables.value,
             "ocr_engine": self.engine.value,
+            "ocr_dpi": self.dpi.value,
             "ocr_languages": [
                 code.strip() for code in self.languages.value.split(",") if code.strip()
             ],

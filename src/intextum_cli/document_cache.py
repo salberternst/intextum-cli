@@ -10,6 +10,7 @@ import logging
 import re
 from collections.abc import Sequence
 
+from .config import DEFAULT_OCR_DPI
 from .document_model import element_index
 from .store import WorkspaceStore
 
@@ -37,11 +38,12 @@ class DocumentStore:
         force_ocr: bool = False,
         *,
         ocr_engine: str = "auto",
+        ocr_dpi: int = DEFAULT_OCR_DPI,
         ocr_languages: Sequence[str] = (),
         table_mode: str = "ruled",
         detect_marks: bool = False,
     ) -> dict:
-        return {
+        settings = {
             "format": DOCUMENT_FORMAT,
             "text_format": 6,
             "file": digest,
@@ -57,6 +59,10 @@ class DocumentStore:
             "picture_images": True,
             "images_scale": 1.0,
         }
+        # Existing conversions already used the engine's default resolution.
+        if ocr_dpi != DEFAULT_OCR_DPI:
+            settings["ocr_dpi"] = ocr_dpi
+        return settings
 
     @staticmethod
     def key(
@@ -65,6 +71,7 @@ class DocumentStore:
         force_ocr: bool = False,
         *,
         ocr_engine: str = "auto",
+        ocr_dpi: int = DEFAULT_OCR_DPI,
         ocr_languages: Sequence[str] = (),
         table_mode: str = "ruled",
         detect_marks: bool = False,
@@ -74,6 +81,7 @@ class DocumentStore:
             suffix,
             force_ocr,
             ocr_engine=ocr_engine,
+            ocr_dpi=ocr_dpi,
             ocr_languages=ocr_languages,
             table_mode=table_mode,
             detect_marks=detect_marks,
@@ -149,6 +157,7 @@ class DocumentStore:
         force_ocr: bool = False,
         suffix: str,
         ocr_engine: str = "auto",
+        ocr_dpi: int = DEFAULT_OCR_DPI,
         ocr_languages: Sequence[str] = (),
         table_mode: str = "ruled",
         detect_marks: bool = False,
@@ -177,6 +186,7 @@ class DocumentStore:
                 suffix,
                 force_ocr,
                 ocr_engine=ocr_engine,
+                ocr_dpi=ocr_dpi,
                 ocr_languages=ocr_languages,
                 table_mode=table_mode,
                 detect_marks=detect_marks,

@@ -177,6 +177,7 @@ def test_build_retains_recorded_ocr_settings(tmp_path, monkeypatch, document):
     settings = {
         "ocr": "force",
         "ocr_engine": "tesseract",
+        "ocr_dpi": 400,
         "ocr_languages": ["deu"],
         "table_mode": "predicted",
         "detect_marks": True,
@@ -193,6 +194,7 @@ def test_build_retains_recorded_ocr_settings(tmp_path, monkeypatch, document):
             (
                 self.force_ocr,
                 self.ocr_engine,
+                self.ocr_dpi,
                 self.ocr_languages,
                 self.table_mode,
                 self.detect_marks,
@@ -203,7 +205,7 @@ def test_build_retains_recorded_ocr_settings(tmp_path, monkeypatch, document):
 
     monkeypatch.setattr(Converter, "_convert_with_docling", recognize)
     assert lib.build_document("invoice.docx", "invoice")["status"] == "ready"
-    assert seen == [(True, "tesseract", ("deu",), "predicted", True)]
+    assert seen == [(True, "tesseract", 400, ("deu",), "predicted", True)]
 
 
 def test_corrupt_view_and_missing_images_can_be_rebuilt(
